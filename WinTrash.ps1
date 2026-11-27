@@ -127,7 +127,8 @@ $i18n = @{
         DlNothing   = 'Không có file rời nào cần sắp xếp.'
         DlDone      = 'Đã sắp xếp {0} file. Hoàn tác: {1}'
         ReportSaved = 'Báo cáo HTML: {0}'
-        NoteVi      = 'Ghi chú: chi tiết kỹ thuật của báo cáo hiện bằng tiếng Việt.'
+        Found       = 'phát hiện'
+        NoteVi      = 'Lưu ý: khung báo cáo đã song ngữ (Việt/Anh); chi tiết các mục vẫn là tiếng Việt (module upstream).'
         MenuRam     = 'Dọn RAM (nhẹ nhàng / bất chấp)'
         RamTitle    = 'DỌN RAM - chọn chế độ'
         RamStatus   = 'RAM trống: {0:N0} MB / {1:N0} MB tổng'
@@ -259,7 +260,8 @@ $i18n = @{
         DlNothing   = 'No loose files to organize.'
         DlDone      = 'Organized {0} files. Undo: {1}'
         ReportSaved = 'HTML report: {0}'
-        NoteVi      = 'Note: technical report details are currently in Vietnamese.'
+        Found       = 'found'
+        NoteVi      = 'Note: report frame is bilingual (EN/zh); finding details are still Vietnamese (upstream modules).'
         MenuRam     = 'Clean RAM (soft / aggressive)'
         RamTitle    = 'CLEAN RAM - pick a mode'
         RamStatus   = 'Free RAM: {0:N0} MB / {1:N0} MB total'
@@ -391,7 +393,8 @@ $i18n = @{
         DlNothing   = '没有需要整理的零散文件。'
         DlDone      = '已整理 {0} 个文件。撤销：{1}'
         ReportSaved = 'HTML 报告：{0}'
-        NoteVi      = '注：报告的技术细节目前为越南语。'
+        Found       = '发现'
+        NoteVi      = '注：报告框架已双语（中/英）；发现条目的技术详情仍为越南语（来自上游扫描模块）。'
         MenuRam     = '清理内存（温和 / 强力）'
         RamTitle    = '清理内存 - 选择模式'
         RamStatus   = '可用内存：{0:N0} MB / 共 {1:N0} MB'
@@ -523,7 +526,8 @@ $i18n = @{
         DlNothing   = 'Нет файлов для организации.'
         DlDone      = 'Организовано файлов: {0}. Откат: {1}'
         ReportSaved = 'HTML-отчёт: {0}'
-        NoteVi      = 'Примечание: технические детали отчёта пока на вьетнамском.'
+        Found       = 'найдено'
+        NoteVi      = 'Примечание: каркас отчёта двуязычен (кит./англ.); детали находок пока на вьетнамском.'
         MenuRam     = 'Очистка ОЗУ (мягкая / жёсткая)'
         RamTitle    = 'ОЧИСТКА ОЗУ - выберите режим'
         RamStatus   = 'Свободно ОЗУ: {0:N0} МБ / всего {1:N0} МБ'
@@ -2365,7 +2369,7 @@ function Invoke-AllScans {
         $redirected = $false
         try { $redirected = [Console]::IsOutputRedirected } catch {}
         if ($redirected) {
-            Write-Host ("√ [{0,2}/{1}] {2,-12} {3,3} phát hiện  ({4:N1}s)" -f $mi, $scanModules.Count, $mod.Name, $found, $sw.Elapsed.TotalSeconds)
+            Write-Host ("√ [{0,2}/{1}] {2,-12} {3,3} {4}  ({5:N1}s)" -f $mi, $scanModules.Count, $mod.Name, $found, $L.Found, $sw.Elapsed.TotalSeconds)
         } else {
             # Dòng chốt nhiều màu: tích XANH LÁ = đã quét xong, số phát hiện vàng nếu > 0
             $w = 120
@@ -2373,7 +2377,7 @@ function Invoke-AllScans {
             Write-Host ("`r" + (' ' * $w) + "`r") -NoNewline
             Write-C '√ ' -Color Green -NoNewline
             Write-C ("[{0,2}/{1}] {2,-12} " -f $mi, $scanModules.Count, $mod.Name) -Color Gray -NoNewline
-            Write-C ("{0,3} phát hiện" -f $found) -Color $countColor -NoNewline
+            Write-C ("{0,3} {1}" -f $found, $L.Found) -Color $countColor -NoNewline
             Write-C ("  ({0:N1}s)" -f $sw.Elapsed.TotalSeconds) -Color DarkGray
         }
     }
@@ -2400,25 +2404,25 @@ function Export-HtmlReport {
     param([string]$Path)
     $enc = { param($s) [System.Net.WebUtility]::HtmlEncode([string]$s) }
     $sb = [System.Text.StringBuilder]::new()
-    [void]$sb.AppendLine('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>WinTrash Report</title><style>')
+    [void]$sb.AppendLine('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>WinTrash 报告 Report</title><style>')
     [void]$sb.AppendLine('body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#f6f8fa;color:#1f2328}h1{font-size:22px}.sub{color:#57606a;margin-bottom:16px}')
     [void]$sb.AppendLine('table{border-collapse:collapse;width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:24px}')
     [void]$sb.AppendLine('th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px;vertical-align:top}th{background:#eaeef2}td.mono{font-family:Consolas,monospace;word-break:break-all}')
     [void]$sb.AppendLine('.sev-High{background:#ffebe9}.sev-Medium{background:#fff8c5}.sev-Info{background:#f6f8fa}')
     [void]$sb.AppendLine('.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}.b-High{background:#cf222e;color:#fff}.b-Medium{background:#bf8700;color:#fff}.b-Info{background:#6e7781;color:#fff}')
-    [void]$sb.AppendLine('</style></head><body><h1>🧹 WinTrash Report</h1>')
-    [void]$sb.AppendLine(('<div class="sub">{0} | {1} | Findings: {2}</div>' -f (& $enc $env:COMPUTERNAME), (Get-Date -Format 'yyyy-MM-dd HH:mm'), $script:findings.Count))
-    [void]$sb.AppendLine('<table><tr><th>Category</th><th>Count</th><th>High</th><th>Medium</th><th>Info</th><th>MB</th></tr>')
+    [void]$sb.AppendLine('</style></head><body><h1>🧹 WinTrash 扫描报告 Scan Report</h1>')
+    [void]$sb.AppendLine(('<div class="sub">主机 Host {0} | 时间 Time {1} | 发现 Findings: {2}</div>' -f (& $enc $env:COMPUTERNAME), (Get-Date -Format 'yyyy-MM-dd HH:mm'), $script:findings.Count))
+    [void]$sb.AppendLine('<table><tr><th>类别 Category</th><th>数量 Count</th><th>高危 High</th><th>中危 Medium</th><th>提示 Info</th><th>MB</th></tr>')
     foreach ($g in ($script:findings | Group-Object Category | Sort-Object Count -Descending)) {
         [void]$sb.AppendLine(('<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td><td>{5:N0}</td></tr>' -f (& $enc $g.Name), $g.Count,
             @($g.Group | Where-Object Severity -eq 'High').Count, @($g.Group | Where-Object Severity -eq 'Medium').Count,
             @($g.Group | Where-Object Severity -eq 'Info').Count, (($g.Group | Measure-Object SizeMB -Sum).Sum)))
     }
-    [void]$sb.AppendLine('</table><table><tr><th>Sev</th><th>Category</th><th>Name</th><th>Target</th><th>Detail</th></tr>')
+    [void]$sb.AppendLine('</table><table><tr><th>级别 Sev</th><th>类别 Category</th><th>名称 Name</th><th>目标 Target</th><th>详情 Detail</th></tr>')
     $sevOrder = @{ High = 0; Medium = 1; Info = 2 }
     foreach ($f in ($script:findings | Sort-Object @{E={$sevOrder[$_.Severity]}}, Category, Name)) {
-        [void]$sb.AppendLine(('<tr class="sev-{0}"><td><span class="badge b-{0}">{0}</span></td><td>{1}</td><td>{2}</td><td class="mono">{3}</td><td>{4}</td></tr>' -f `
-            $f.Severity, (& $enc $f.Category), (& $enc $f.Name), (& $enc $f.Target), (& $enc $f.Detail)))
+        [void]$sb.AppendLine(('<tr class="sev-{0}"><td><span class="badge b-{0}">{1}</span></td><td>{2}</td><td>{3}</td><td class="mono">{4}</td><td>{5}</td></tr>' -f `
+            $f.Severity, @{ High = '高危 High'; Medium = '中危 Medium'; Info = '提示 Info' }[$f.Severity], (& $enc $f.Category), (& $enc $f.Name), (& $enc $f.Target), (& $enc $f.Detail)))
     }
     [void]$sb.AppendLine('</table><div class="sub">WinTrash Toolkit - MIT License</div></body></html>')
     [System.IO.File]::WriteAllText($Path, $sb.ToString(), [System.Text.UTF8Encoding]::new($true))
