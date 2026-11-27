@@ -1,0 +1,14 @@
+# 构建与对照
+dist/
+reference/
+
+# 运行时产物（用户数据，绝不入库）
+ScanHistory/
+WinTrashBackups/
+wintrash-report_*.html
+wintrash.ignore.json
+wintrash.resume.json
+
+# 系统
+Thumbs.db
+.DS_Store

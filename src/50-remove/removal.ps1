@@ -1,0 +1,222 @@
+# ════════════════════════ REMOVAL ENGINE ════════════════════════
+
+function Remove-SelectedFindings {
+    param([object[]]$Selected, [hashtable]$L)
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $backupDir = Join-Path $PSScriptRoot "WinTrashBackups\$timestamp"
+    New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+    $log = [System.Collections.Generic.List[string]]::new()
+    $ok = 0; $fail = 0
+    $isAdmin = Test-IsAdmin
+    $pathChanges = @{}   # gom các PathEntry theo scope để xử lý 1 lần
+
+    $idx = 0
+    $total = $Selected.Count
+    # Spinner nền quay đều suốt quá trình gỡ (mục xóa lâu không làm đứng hình);
+    # các dòng kết quả √/× in qua cơ chế "nhường" để không tranh chấp console
+    $removalSpinner = Start-ScanSpinner -Text $L.Cleaning
+    try {
+    foreach ($f in $Selected) {
+        $idx++
+        if ($removalSpinner) { $removalSpinner.Hash.Text = ('[{0}/{1}] {2}: {3}' -f $idx, $total, $f.Category, $f.Name) }
+        $deferOrSkip = $false
+        try {
+            switch ($f.RemoveKind) {
+                'PathEntry' {
+                    # LƯU Ý: không dùng 'continue' trong switch (nó không nhảy vòng foreach) - dùng cờ
+                    $scope = $f.RemoveData.Scope
+                    if (-not $pathChanges.ContainsKey($scope)) { $pathChanges[$scope] = [System.Collections.Generic.List[int]]::new() }
+                    $pathChanges[$scope].Add([int]$f.RemoveData.Position)
+                    $deferOrSkip = $true   # xử lý gộp ở cuối
+                }
+                'RecycleDir' {
+                    # Thư mục vượt quota Recycle Bin bị shell xóa VĨNH VIỄN, im lặng, KHÔNG
+                    # exception (OnlyErrorDialogs = FOF_NOCONFIRMATION) -> vhdx Docker/WSL hàng
+                    # chục GB sẽ mất trắng. Thư mục lớn chuyển thẳng vào backup của lần dọn:
+                    # cùng volume là rename tức thì, khác volume MoveDirectory tự copy+xóa
+                    # (chậm nhưng giữ đúng lời hứa "mọi xóa đều backup").
+                    $dirSizeMB = if ($f.SizeMB -gt 0) { $f.SizeMB } else { Get-DirSizeMB -Path $f.RemoveData.Path }
+                    if ($dirSizeMB -gt 4096) {
+                        $destDir = Join-Path $backupDir ("dir_{0}_{1}" -f $idx, (Split-Path $f.RemoveData.Path -Leaf))
+                        [Microsoft.VisualBasic.FileIO.FileSystem]::MoveDirectory($f.RemoveData.Path, $destDir)
+                    } else {
+                        try {
+                            [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($f.RemoveData.Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+                        } catch {
+                            # API Recycle Bin dở chứng (vd: "not supported") -> chuyển cả thư mục
+                            # vào backup của lần dọn (vẫn hoàn tác được). Dùng MoveDirectory của VB
+                            # vì Move-Item với THƯ MỤC không đi qua volume khác được trên PS 5.1
+                            $destDir = Join-Path $backupDir ("dir_{0}_{1}" -f $idx, (Split-Path $f.RemoveData.Path -Leaf))
+                            [Microsoft.VisualBasic.FileIO.FileSystem]::MoveDirectory($f.RemoveData.Path, $destDir)
+                        }
+                    }
+                    if (Test-Path -LiteralPath $f.RemoveData.Path) { throw 'Thư mục vẫn còn (bị khóa?)' }
+                }
+                'RecycleFile' {
+                    try {
+                        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f.RemoveData.Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+                    } catch {
+                        # Fallback: copy file vào backup rồi xóa thẳng (fix "not supported" ở ProgramData)
+                        $destFile = Join-Path $backupDir ("file_{0}_{1}" -f $idx, (Split-Path $f.RemoveData.Path -Leaf))
+                        Copy-Item -LiteralPath $f.RemoveData.Path -Destination $destFile -Force -ErrorAction Stop
+                        Remove-Item -LiteralPath $f.RemoveData.Path -Force -ErrorAction Stop
+                    }
+                }
+                'ProtocolKey' {
+                    # Xóa ở CẢ HAI hive thật (HKCU + HKLM Software\Classes), backup từng cái
+                    $protoName = $f.RemoveData.Name
+                    $safeProto = ($protoName -replace '[^\w\.-]', '_')
+                    $deletedAny = $false
+                    $protoErrors = [System.Collections.Generic.List[string]]::new()
+                    foreach ($hivePair in @(
+                        @{ PS = "HKCU:\Software\Classes\$protoName"; Reg = "HKEY_CURRENT_USER\Software\Classes\$protoName" },
+                        @{ PS = "HKLM:\Software\Classes\$protoName"; Reg = "HKEY_LOCAL_MACHINE\Software\Classes\$protoName" })) {
+                        if (-not (Test-Path -Path $hivePair.PS)) { continue }
+                        & reg.exe export $hivePair.Reg (Join-Path $backupDir "protocol_$idx`_$safeProto.reg") /y | Out-Null
+                        try {
+                            Remove-Item -Path $hivePair.PS -Recurse -Force -ErrorAction Stop
+                            $deletedAny = $true
+                        } catch { $protoErrors.Add($_.Exception.Message) }
+                    }
+                    if ($protoErrors.Count -gt 0) {
+                        if ($deletedAny) { throw ('đã xóa 1 hive, hive còn lại lỗi: ' + ($protoErrors -join '; ')) }
+                        throw ($protoErrors -join '; ')
+                    }
+                    if (-not $deletedAny) { throw 'không tìm thấy key ở hive nào (đã bị xóa trước đó?)' }
+                }
+                'RegValue' {
+                    # Value đã biến mất (bản chiếu WOW64 / đã dọn trước đó) = mục tiêu đạt được -> OK
+                    $existing = Get-ItemProperty -Path $f.RemoveData.PSPath -Name $f.RemoveData.Value -ErrorAction SilentlyContinue
+                    if ($null -ne $existing) {
+                        $regExe = ConvertTo-RegExePath -PSPath $f.RemoveData.PSPath
+                        $safe = ($f.Name -replace '[^\w\.-]', '_')
+                        & reg.exe export $regExe (Join-Path $backupDir "regval_$idx`_$safe.reg") 2>$null /y | Out-Null
+                        Remove-ItemProperty -Path $f.RemoveData.PSPath -Name $f.RemoveData.Value -Force -ErrorAction Stop
+                    }
+                }
+                'RegKey' {
+                    # Key đã biến mất = mục tiêu đạt được -> OK, không báo lỗi
+                    if (Test-Path -Path $f.RemoveData.PSPath) {
+                        $regExe = ConvertTo-RegExePath -PSPath $f.RemoveData.PSPath
+                        $safe = ($f.Name -replace '[^\w\.-]', '_')
+                        & reg.exe export $regExe (Join-Path $backupDir "regkey_$idx`_$safe.reg") 2>$null /y | Out-Null
+                        Remove-Item -Path $f.RemoveData.PSPath -Recurse -Force -ErrorAction Stop
+                    }
+                }
+                'OfflineRegValue' {
+                    # Run-key của user offline: nạp hive -> backup -> xóa value -> nhả hive
+                    $od = $f.RemoveData
+                    $safe = ($f.Name -replace '[^\w\.-]', '_')
+                    $offlineResult = Invoke-WithOfflineHive -HivePath $od.Hive -Body {
+                        & reg.exe export ("HKEY_USERS\{0}\{1}" -f $script:offlineMount, $od.SubKey) `
+                            (Join-Path $backupDir "offline_$idx`_$safe.reg") 2>$null /y | Out-Null
+                        $key = [Microsoft.Win32.Registry]::Users.OpenSubKey("$script:offlineMount\$($od.SubKey)", $true)
+                        if ($null -eq $key) { return 'notfound' }
+                        try { $key.DeleteValue($od.Value, $false) } finally { $key.Close() }
+                        return 'ok'
+                    }
+                    if ($null -eq $offlineResult) { throw 'không nạp được hive (user vừa đăng nhập? thử lại sau)' }
+                }
+                'RegKeyMulti' {
+                    # Một finding đại diện cho cùng key ở nhiều view registry (64-bit + WOW6432Node):
+                    # xóa mọi view còn tồn tại; view đã biến mất (bản chiếu) thì bỏ qua êm
+                    $safe = ($f.Name -replace '[^\w\.-]', '_')
+                    $multiErrors = [System.Collections.Generic.List[string]]::new()
+                    foreach ($regPath in @($f.RemoveData.Paths)) {
+                        if (-not (Test-Path -Path $regPath)) { continue }
+                        $regExe = ConvertTo-RegExePath -PSPath $regPath
+                        & reg.exe export $regExe (Join-Path $backupDir "regkey_$idx`_$safe.reg") 2>$null /y | Out-Null
+                        try { Remove-Item -Path $regPath -Recurse -Force -ErrorAction Stop }
+                        catch { $multiErrors.Add($_.Exception.Message) }
+                    }
+                    if ($multiErrors.Count -gt 0) { throw ($multiErrors -join '; ') }
+                }
+                'Service' {
+                    & reg.exe export ("HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\" + $f.RemoveData.Name) (Join-Path $backupDir "service_$($f.RemoveData.Name).reg") /y | Out-Null
+                    Stop-Service -Name $f.RemoveData.Name -Force -ErrorAction SilentlyContinue
+                    & sc.exe delete $f.RemoveData.Name | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "sc delete mã lỗi $LASTEXITCODE (cần admin?)" }
+                }
+                'Task' {
+                    $safe = ($f.RemoveData.TaskName -replace '[^\w\.-]', '_')
+                    Export-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -ErrorAction SilentlyContinue |
+                        Set-Content -LiteralPath (Join-Path $backupDir "task_$safe.xml") -Encoding Unicode
+                    # Manifest để restore đúng TaskPath/TaskName gốc
+                    Add-Content -LiteralPath (Join-Path $backupDir 'tasks_manifest.txt') `
+                        -Value ("task_$safe.xml|{0}|{1}" -f $f.RemoveData.TaskPath, $f.RemoveData.TaskName) -Encoding UTF8
+                    Unregister-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -Confirm:$false -ErrorAction SilentlyContinue
+                    if (Get-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -ErrorAction SilentlyContinue) {
+                        throw 'Task vẫn còn (cần admin?)'
+                    }
+                }
+                'Firewall' {
+                    Get-NetFirewallRule -Name $f.RemoveData.RuleName -ErrorAction Stop |
+                        Out-String | Add-Content -LiteralPath (Join-Path $backupDir 'firewall_rules_info.txt')
+                    Remove-NetFirewallRule -Name $f.RemoveData.RuleName -ErrorAction Stop
+                }
+                'DefenderPath' {
+                    if (-not $isAdmin) { throw 'Cần Administrator' }
+                    Remove-MpPreference -ExclusionPath $f.RemoveData.Value -ErrorAction Stop
+                }
+                'DefenderProcess' {
+                    if (-not $isAdmin) { throw 'Cần Administrator' }
+                    Remove-MpPreference -ExclusionProcess $f.RemoveData.Value -ErrorAction Stop
+                }
+                default { $deferOrSkip = $true }
+            }
+            if ($deferOrSkip) { continue }
+            # KHÔNG dùng GetNewClosure: nó buộc block vào dynamic module -> khi chạy
+            # script kiểu `.\WinTrash.ps1` (hàm nằm ở script scope, không phải global
+            # như khi chạy -File) thì module không thấy Write-StatusLine (issue #1).
+            # Block thường giữ session state gốc -> hàm lẫn biến đều resolve đúng.
+            Invoke-WithSpinnerPaused -Handle $removalSpinner -Body {
+                Write-StatusLine ("  √ [{0}/{1}] [{2}] {3}" -f $idx, $total, $f.Category, $f.Name) -Color Green -Persist
+            }
+            $log.Add("OK   [$($f.Category)] $($f.Name) -> $($f.Target)")
+            $ok++
+        }
+        catch {
+            $errMsg = $_.Exception.Message
+            Invoke-WithSpinnerPaused -Handle $removalSpinner -Body {
+                Write-StatusLine ("  × [{0}/{1}] [{2}] {3} - {4}" -f $idx, $total, $f.Category, $f.Name, $errMsg) -Color Red -Persist
+            }
+            $log.Add("FAIL [$($f.Category)] $($f.Name) - $errMsg")
+            $fail++
+        }
+    }
+    } finally { Stop-ScanSpinner -Handle $removalSpinner }
+
+    # Xử lý gộp các mục PATH (mỗi scope ghi lại 1 lần, backup raw trước)
+    foreach ($scope in $pathChanges.Keys) {
+        try {
+            $subKey = if ($scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+            $hive = if ($scope -eq 'Machine') { 'HKLM' } else { 'HKCU' }
+            if ($scope -eq 'Machine' -and -not $isAdmin) { throw 'Cần Administrator cho PATH Machine' }
+            $raw = Get-RawRegValue -Hive $hive -SubKey $subKey -ValueName 'Path'
+            Set-Content -LiteralPath (Join-Path $backupDir "PATH_$scope.txt") -Value $raw -Encoding UTF8
+            $entries = $raw -split ';'
+            $keep = [System.Collections.Generic.List[string]]::new()
+            for ($p = 0; $p -lt $entries.Count; $p++) {
+                if ($pathChanges[$scope] -contains ($p + 1)) { continue }
+                if ($entries[$p].Trim()) { $keep.Add($entries[$p].Trim().Trim('"')) }
+            }
+            $root = if ($hive -eq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+            $key = $root.OpenSubKey($subKey, $true)
+            try { $key.SetValue('Path', ($keep -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
+            Write-Host ("  √ [Path] {0}: xóa {1} mục" -f $scope, $pathChanges[$scope].Count) -ForegroundColor Green
+            $log.Add("OK   [Path] $scope - removed $($pathChanges[$scope].Count) entries")
+            $ok += $pathChanges[$scope].Count
+        } catch {
+            Write-Host ("  × [Path] {0} - {1}" -f $scope, $_.Exception.Message) -ForegroundColor Red
+            $log.Add("FAIL [Path] $scope - $($_.Exception.Message)")
+            $fail += $pathChanges[$scope].Count
+        }
+    }
+
+    Set-Content -LiteralPath (Join-Path $backupDir 'cleanup.log') -Value $log -Encoding UTF8
+    Write-Host ''
+    Write-Host ($L.CleanDone -f $ok, $fail, $backupDir) -ForegroundColor $(if ($fail) { 'Yellow' } else { 'Green' })
+    if ($fail -gt 0) { Write-Host $L.NeedAdmin -ForegroundColor DarkGray }
+}
+

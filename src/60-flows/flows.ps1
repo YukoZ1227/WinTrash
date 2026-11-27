@@ -1,0 +1,444 @@
+function Invoke-AllScans {
+    param([hashtable]$L)
+    $script:findings.Clear()
+    $script:appFingerprint = $null
+    Write-Host ''
+    $mi = 0
+    $totalSw = [System.Diagnostics.Stopwatch]::StartNew()
+    foreach ($mod in $scanModules) {
+        $mi++
+        $before = $script:findings.Count
+        # Spinner nền quay đều trong suốt thời gian module chạy (không đứng hình)
+        # try/finally: module có ném lỗi thì spinner vẫn PHẢI được dập (tránh leak
+        # luồng ghi console -> chữ đè lộn xộn lên menu về sau)
+        $spinnerHandle = Start-ScanSpinner -Text ("[{0,2}/{1}] {2}..." -f $mi, $scanModules.Count, $mod.Name)
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        try { & $mod.Fn } finally { $sw.Stop(); Stop-ScanSpinner -Handle $spinnerHandle }
+        $found = $script:findings.Count - $before
+        $countColor = if ($found -gt 0) { [ConsoleColor]::Yellow } else { [ConsoleColor]::DarkGray }
+        $redirected = $false
+        try { $redirected = [Console]::IsOutputRedirected } catch {}
+        if ($redirected) {
+            Write-Host ("√ [{0,2}/{1}] {2,-12} {3,3} phát hiện  ({4:N1}s)" -f $mi, $scanModules.Count, $mod.Name, $found, $sw.Elapsed.TotalSeconds)
+        } else {
+            # Dòng chốt nhiều màu: tích XANH LÁ = đã quét xong, số phát hiện vàng nếu > 0
+            $w = 120
+            try { $w = [Console]::WindowWidth - 1 } catch {}
+            Write-Host ("`r" + (' ' * $w) + "`r") -NoNewline
+            Write-C '√ ' -Color Green -NoNewline
+            Write-C ("[{0,2}/{1}] {2,-12} " -f $mi, $scanModules.Count, $mod.Name) -Color Gray -NoNewline
+            Write-C ("{0,3} phát hiện" -f $found) -Color $countColor -NoNewline
+            Write-C ("  ({0:N1}s)" -f $sw.Elapsed.TotalSeconds) -Color DarkGray
+        }
+    }
+    $totalSw.Stop()
+}
+
+function Show-ScanSummary {
+    param([hashtable]$L)
+    Write-Host ''
+    Write-Host ('═' * 60) -ForegroundColor Cyan
+    Write-Host ("  {0}: {1}" -f $L.Scanning, $script:findings.Count) -ForegroundColor Cyan
+    Write-Host ('═' * 60) -ForegroundColor Cyan
+    foreach ($g in ($script:findings | Group-Object Category | Sort-Object Count -Descending)) {
+        $high = @($g.Group | Where-Object Severity -eq 'High').Count
+        $med  = @($g.Group | Where-Object Severity -eq 'Medium').Count
+        $info = @($g.Group | Where-Object Severity -eq 'Info').Count
+        $size = ($g.Group | Measure-Object SizeMB -Sum).Sum
+        $sizeText = if ($size -gt 0) { " | {0:N0} MB" -f $size } else { '' }
+        Write-Host ("  {0,-12} {1,3}  (High: {2}, Medium: {3}, Info: {4}){5}" -f $g.Name, $g.Count, $high, $med, $info, $sizeText)
+    }
+}
+
+function Export-HtmlReport {
+    param([string]$Path)
+    $enc = { param($s) [System.Net.WebUtility]::HtmlEncode([string]$s) }
+    $sb = [System.Text.StringBuilder]::new()
+    [void]$sb.AppendLine('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>WinTrash Report</title><style>')
+    [void]$sb.AppendLine('body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#f6f8fa;color:#1f2328}h1{font-size:22px}.sub{color:#57606a;margin-bottom:16px}')
+    [void]$sb.AppendLine('table{border-collapse:collapse;width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:24px}')
+    [void]$sb.AppendLine('th,td{border:1px solid #d0d7de;padding:6px 10px;text-align:left;font-size:13px;vertical-align:top}th{background:#eaeef2}td.mono{font-family:Consolas,monospace;word-break:break-all}')
+    [void]$sb.AppendLine('.sev-High{background:#ffebe9}.sev-Medium{background:#fff8c5}.sev-Info{background:#f6f8fa}')
+    [void]$sb.AppendLine('.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}.b-High{background:#cf222e;color:#fff}.b-Medium{background:#bf8700;color:#fff}.b-Info{background:#6e7781;color:#fff}')
+    [void]$sb.AppendLine('</style></head><body><h1>🧹 WinTrash Report</h1>')
+    [void]$sb.AppendLine(('<div class="sub">{0} | {1} | Findings: {2}</div>' -f (& $enc $env:COMPUTERNAME), (Get-Date -Format 'yyyy-MM-dd HH:mm'), $script:findings.Count))
+    [void]$sb.AppendLine('<table><tr><th>Category</th><th>Count</th><th>High</th><th>Medium</th><th>Info</th><th>MB</th></tr>')
+    foreach ($g in ($script:findings | Group-Object Category | Sort-Object Count -Descending)) {
+        [void]$sb.AppendLine(('<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td><td>{5:N0}</td></tr>' -f (& $enc $g.Name), $g.Count,
+            @($g.Group | Where-Object Severity -eq 'High').Count, @($g.Group | Where-Object Severity -eq 'Medium').Count,
+            @($g.Group | Where-Object Severity -eq 'Info').Count, (($g.Group | Measure-Object SizeMB -Sum).Sum)))
+    }
+    [void]$sb.AppendLine('</table><table><tr><th>Sev</th><th>Category</th><th>Name</th><th>Target</th><th>Detail</th></tr>')
+    $sevOrder = @{ High = 0; Medium = 1; Info = 2 }
+    foreach ($f in ($script:findings | Sort-Object @{E={$sevOrder[$_.Severity]}}, Category, Name)) {
+        [void]$sb.AppendLine(('<tr class="sev-{0}"><td><span class="badge b-{0}">{0}</span></td><td>{1}</td><td>{2}</td><td class="mono">{3}</td><td>{4}</td></tr>' -f `
+            $f.Severity, (& $enc $f.Category), (& $enc $f.Name), (& $enc $f.Target), (& $enc $f.Detail)))
+    }
+    [void]$sb.AppendLine('</table><div class="sub">WinTrash Toolkit - MIT License</div></body></html>')
+    [System.IO.File]::WriteAllText($Path, $sb.ToString(), [System.Text.UTF8Encoding]::new($true))
+}
+
+function Invoke-FlowScan {
+    param([hashtable]$L)
+    Request-MultiUserScan -L $L
+    Invoke-AllScans -L $L
+    Show-ScanSummary -L $L
+    Save-ScanHistoryAndDiff -L $L
+    $html = Join-Path $PSScriptRoot ("wintrash-report_{0}.html" -f (Get-Date -Format 'yyyyMMdd_HHmm'))
+    Export-HtmlReport -Path $html
+    Write-Host ''
+    Write-Host ($L.ReportSaved -f $html) -ForegroundColor Green
+    if ($script:Language -ne 'vi') { Write-Host $L.NoteVi -ForegroundColor DarkGray }
+}
+
+function Invoke-FlowClean {
+    param([hashtable]$L, [switch]$DevOnly)
+    if ($DevOnly) {
+        $script:findings.Clear()
+        $spinnerHandle = Start-ScanSpinner -Text 'DevTrash...'
+        try { Invoke-ScanDevTrash } finally { Stop-ScanSpinner -Handle $spinnerHandle }
+    } else {
+        Request-MultiUserScan -L $L
+        Invoke-AllScans -L $L
+        Show-ScanSummary -L $L
+    }
+    # Áp danh sách bỏ qua (wintrash.ignore.json)
+    $ignoreIds = @(Get-IgnoreList)
+    $allRemovable = @($script:findings | Where-Object { $_.RemoveKind -ne 'None' })
+    $removable = @($allRemovable | Where-Object { $ignoreIds -notcontains (Get-FindingId $_) })
+    $hiddenCount = $allRemovable.Count - $removable.Count
+    if ($hiddenCount -gt 0) {
+        Write-Host ''
+        Write-C ($L.IgnoredHidden -f $hiddenCount) -Color DarkGray
+        Write-Host ''
+    }
+    if ($removable.Count -eq 0) {
+        Write-Host ''
+        Write-Host $L.NothingFound -ForegroundColor Green
+        return
+    }
+    $labels = foreach ($f in $removable) {
+        $sizeText = if ($f.SizeMB -gt 0) { " ({0:N0} MB)" -f $f.SizeMB } else { '' }
+        "[{0}] {1}{2} → {3}" -f $f.Category, $f.Name, $sizeText, $f.Target
+    }
+    $sevs = foreach ($f in $removable) { $f.Severity }
+    $selectedIdx = Show-CheckboxMenu -Labels @($labels) -Severities @($sevs) -Title $L.PickerTitle -Help $L.PickerHelp -AllowIgnore
+    # Ghi các mục user bấm I vào ignore list (kể cả khi Esc)
+    if ($script:pickerIgnored.Count -gt 0) {
+        $newIgnoreIds = @($script:pickerIgnored | ForEach-Object { Get-FindingId $removable[$_] })
+        Add-ToIgnoreList -Ids $newIgnoreIds
+        Write-C ($L.IgnoredHidden -f $newIgnoreIds.Count) -Color DarkGray
+        Write-Host ''
+    }
+    if ($null -eq $selectedIdx) { Write-Host $L.NoInteract -ForegroundColor Yellow; return }
+    if ($selectedIdx.Count -eq 0) { Write-Host $L.NothingSel -ForegroundColor Yellow; return }
+
+    $selected = @($selectedIdx | ForEach-Object { $removable[$_] })
+    $answer = Read-Host ($L.ConfirmDel -f $selected.Count)
+    if ($answer -notmatch '^[yY]') { Write-Host $L.NothingSel -ForegroundColor Yellow; return }
+
+    # Chưa phải admin mà có mục cần admin -> đề nghị mở cửa sổ Administrator
+    # (tránh cảnh cả trăm dòng lỗi "Access is denied" như trước)
+    if (-not (Test-IsAdmin)) {
+        $adminNeeded = @($selected | Where-Object { Test-FindingNeedsAdmin -Finding $_ })
+        if ($adminNeeded.Count -gt 0 -and (Test-Interactive)) {
+            $elevAnswer = Read-Host ($L.ElevateAsk -f $adminNeeded.Count, $selected.Count)
+            if ($elevAnswer -match '^[yY]') {
+                # Lưu danh sách ID đã chọn -> cửa sổ admin quét lại và dọn đúng các mục này
+                $pendingDir = Join-Path $PSScriptRoot 'WinTrashBackups'
+                if (-not (Test-Path -LiteralPath $pendingDir)) { New-Item -ItemType Directory -Path $pendingDir -Force | Out-Null }
+                $ids = @($selected | ForEach-Object { Get-FindingId $_ })
+                ConvertTo-Json $ids | Set-Content -LiteralPath (Join-Path $pendingDir 'pending-clean.json') -Encoding UTF8
+                $argStr = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Language {1} -Action clean-resume' -f $PSCommandPath, $script:Language
+                Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argStr
+                Write-Host $L.ElevateLaunched -ForegroundColor Green
+                return
+            }
+            # Chọn n: chỉ dọn phần làm được ở quyền thường
+            $selected = @($selected | Where-Object { -not (Test-FindingNeedsAdmin -Finding $_) })
+            Write-Host ($L.SkippedAdmin -f $adminNeeded.Count) -ForegroundColor Yellow
+            if ($selected.Count -eq 0) { return }
+        }
+    }
+    Remove-SelectedFindings -Selected $selected -L $L
+}
+
+function Invoke-FlowCleanResume {
+    # Chạy trong cửa sổ Administrator: đọc danh sách ID đã chọn, quét lại, dọn đúng các mục đó
+    param([hashtable]$L)
+    $pendingFile = Join-Path $PSScriptRoot 'WinTrashBackups\pending-clean.json'
+    if (-not (Test-Path -LiteralPath $pendingFile)) { Write-Host $L.ResumeNothing -ForegroundColor Yellow; return }
+    $ids = @(Get-Content -LiteralPath $pendingFile -Raw | ConvertFrom-Json)
+    Remove-Item -LiteralPath $pendingFile -Force -ErrorAction SilentlyContinue
+    Request-MultiUserScan -L $L -Auto   # bao phủ cả mục của user khác trong danh sách đã chọn
+    Invoke-AllScans -L $L
+    if (@($ids | Where-Object { $_ -like 'DevTrash|*' }).Count -gt 0) {
+        $spinnerHandle = Start-ScanSpinner -Text 'DevTrash...'
+        try { Invoke-ScanDevTrash } finally { Stop-ScanSpinner -Handle $spinnerHandle }
+    }
+    $selected = @($script:findings | Where-Object { $_.RemoveKind -ne 'None' -and $ids -contains (Get-FindingId $_) })
+    if ($selected.Count -eq 0) { Write-Host $L.ResumeNothing -ForegroundColor Yellow; return }
+    Remove-SelectedFindings -Selected $selected -L $L
+}
+
+function Invoke-FlowRestore {
+    param([hashtable]$L)
+    $backupRoot = Join-Path $PSScriptRoot 'WinTrashBackups'
+    $backups = @(Get-ChildItem -LiteralPath $backupRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if ($backups.Count -eq 0) { Write-Host $L.RestoreNothing -ForegroundColor Yellow; return }
+
+    Write-Host ''
+    Write-Host $L.RestoreTitle -ForegroundColor Cyan
+    for ($bi = 0; $bi -lt [Math]::Min($backups.Count, 15); $bi++) {
+        $regCount = @(Get-ChildItem -LiteralPath $backups[$bi].FullName -Filter '*.reg' -ErrorAction SilentlyContinue).Count
+        $xmlCount = @(Get-ChildItem -LiteralPath $backups[$bi].FullName -Filter '*.xml' -ErrorAction SilentlyContinue).Count
+        Write-Host ("  {0}. {1}  ({2} .reg, {3} task)" -f ($bi + 1), $backups[$bi].Name, $regCount, $xmlCount)
+    }
+    if (-not (Test-Interactive)) { Write-Host $L.NoInteract -ForegroundColor Yellow; return }
+    $choice = Read-Host '>'
+    $sel = 0
+    if (-not [int]::TryParse($choice, [ref]$sel) -or $sel -lt 1 -or $sel -gt $backups.Count) { return }
+    $dir = $backups[$sel - 1].FullName
+
+    $ok = 0; $fail = 0
+    # 1. Import lại toàn bộ .reg
+    foreach ($regFile in (Get-ChildItem -LiteralPath $dir -Filter '*.reg' -ErrorAction SilentlyContinue)) {
+        & reg.exe import $regFile.FullName 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-StatusLine ("  √ reg import: {0}" -f $regFile.Name) -Color Green -Persist; $ok++
+        } else {
+            Write-StatusLine ("  × reg import: {0} (cần admin?)" -f $regFile.Name) -Color Red -Persist; $fail++
+        }
+    }
+    # 2. Đăng ký lại scheduled task từ manifest
+    $manifest = Join-Path $dir 'tasks_manifest.txt'
+    if (Test-Path -LiteralPath $manifest) {
+        foreach ($line in (Get-Content -LiteralPath $manifest)) {
+            $parts = $line -split '\|'
+            if ($parts.Count -lt 3) { continue }
+            $xmlPath = Join-Path $dir $parts[0]
+            if (-not (Test-Path -LiteralPath $xmlPath)) { continue }
+            try {
+                Register-ScheduledTask -Xml (Get-Content -LiteralPath $xmlPath -Raw) -TaskPath $parts[1] -TaskName $parts[2] -Force -ErrorAction Stop | Out-Null
+                Write-StatusLine ("  √ task: {0}{1}" -f $parts[1], $parts[2]) -Color Green -Persist; $ok++
+            } catch {
+                Write-StatusLine ("  × task: {0} - {1}" -f $parts[2], $_.Exception.Message) -Color Red -Persist; $fail++
+            }
+        }
+    }
+    # 3. Khôi phục PATH nếu có backup
+    foreach ($scope in 'Machine', 'User') {
+        $pathFile = Join-Path $dir "PATH_$scope.txt"
+        if (-not (Test-Path -LiteralPath $pathFile)) { continue }
+        try {
+            $raw = (Get-Content -LiteralPath $pathFile -Raw).TrimEnd("`r", "`n")
+            $subKey = if ($scope -eq 'Machine') { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+            $root = if ($scope -eq 'Machine') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
+            $key = $root.OpenSubKey($subKey, $true)
+            try { $key.SetValue('Path', $raw, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
+            Write-StatusLine ("  √ PATH {0}" -f $scope) -Color Green -Persist; $ok++
+        } catch {
+            Write-StatusLine ("  × PATH {0} - {1}" -f $scope, $_.Exception.Message) -Color Red -Persist; $fail++
+        }
+    }
+    Write-Host ''
+    Write-Host ($L.RestoreDone -f $ok, $fail) -ForegroundColor $(if ($fail) { 'Yellow' } else { 'Green' })
+    Write-Host 'Lưu ý: thư mục/file đã vào Recycle Bin thì Restore từ Recycle Bin của Windows.' -ForegroundColor DarkGray
+}
+
+function Invoke-FlowTemp {
+    param([hashtable]$L)
+    $targets = @(
+        @{ Label = 'User Temp';    Path = $env:TEMP },
+        @{ Label = 'Windows Temp'; Path = (Join-Path $env:SystemRoot 'Temp') },
+        @{ Label = 'CrashDumps';   Path = (Join-Path $env:LOCALAPPDATA 'CrashDumps') }
+    )
+    $cutoff = (Get-Date).AddHours(-24)
+    Write-Host ''
+    Write-Host $L.TempTitle -ForegroundColor Cyan
+    $allFiles = [System.Collections.Generic.List[object]]::new()
+    foreach ($t in $targets) {
+        if (-not (Test-Path -LiteralPath $t.Path)) { continue }
+        Write-StatusLine ("  {0} {1}..." -f (Get-SpinFrame), $t.Label)
+        $files = @(Get-ChildItem -LiteralPath $t.Path -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt $cutoff })
+        $sizeMB = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 0)
+        foreach ($f in $files) { $allFiles.Add($f) }
+        Write-StatusLine ("  √ {0,-14} {1,6} file, {2,8:N0} MB   ({3})" -f $t.Label, $files.Count, $sizeMB, $t.Path) -Color Gray -Persist
+    }
+    $totalMB = [math]::Round((($allFiles | Measure-Object Length -Sum).Sum) / 1MB, 0)
+    if ($allFiles.Count -eq 0 -or $totalMB -lt 1) { Write-Host $L.TempNothing -ForegroundColor Green; return }
+    if (-not (Test-Interactive)) { Write-Host $L.NoInteract -ForegroundColor Yellow; return }
+
+    $answer = Read-Host ($L.TempConfirm -f $totalMB)
+    if ($answer -notmatch '^[yY]') { Write-Host $L.NothingSel -ForegroundColor Yellow; return }
+    $deleted = 0; $freedBytes = 0
+    foreach ($f in $allFiles) {
+        try {
+            $len = $f.Length
+            Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+            $deleted++; $freedBytes += $len
+        } catch {}   # file đang bị khóa - bỏ qua, không sao
+    }
+    # Dọn thư mục rỗng còn sót trong Temp user
+    Get-ChildItem -LiteralPath $env:TEMP -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        if (-not (Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue)) {
+            Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+        }
+    }
+    Write-Host ($L.TempDone -f [math]::Round($freedBytes / 1MB, 0), $deleted) -ForegroundColor Green
+}
+
+function Invoke-FlowSchedule {
+    param([hashtable]$L)
+    $taskName = 'WinTrash Monthly Scan'
+    $exists = $null -ne (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)
+    if ($exists) {
+        if (Test-Interactive) {
+            $answer = Read-Host $L.SchedAskRemove
+            if ($answer -match '^[yY]') {
+                & schtasks.exe /Delete /TN $taskName /F 2>$null | Out-Null
+                Write-Host $L.SchedRemoved -ForegroundColor Green
+            }
+        } else {
+            Write-Host $L.SchedAskRemove -ForegroundColor Yellow
+        }
+        return
+    }
+    # $PSCommandPath (không hardcode tên file): user đổi tên script (vd "WinTrash (1).ps1")
+    # thì task vẫn trỏ đúng file đang chạy; schtasks không validate /TR nên trỏ sai
+    # là fail im lặng vĩnh viễn dù báo tạo thành công
+    $scriptPath = $PSCommandPath
+    $tr = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{0}\" -Language {1} -Role User -Action scan' -f $scriptPath, $script:Language
+    # PS 7.3+ mặc định PSNativeCommandArgumentPassing='Windows' sẽ escape LẠI chuỗi \"
+    # thành \\\" -> task lưu literal \" quanh đường dẫn và không bao giờ chạy được.
+    # Ép 'Legacy' trong scope con để giữ đúng hành vi PS 5.1 (trên 5.1 gán biến này vô hại).
+    & {
+        $PSNativeCommandArgumentPassing = 'Legacy'
+        schtasks.exe /Create /SC MONTHLY /D 1 /ST 09:03 /TN $taskName /TR $tr /F 2>$null
+    } | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ($L.SchedCreated -f $taskName) -ForegroundColor Green
+    } else {
+        Write-Host ("× schtasks exit code {0}" -f $LASTEXITCODE) -ForegroundColor Red
+    }
+}
+
+function Invoke-FlowDownloads {
+    param([hashtable]$L)
+    $dl = (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders' -ErrorAction SilentlyContinue).'{374DE290-123F-4565-9164-39C4925E467B}'
+    if (-not $dl) { $dl = Join-Path $env:USERPROFILE 'Downloads' }
+    $dl = [Environment]::ExpandEnvironmentVariables($dl)
+
+    $categories = [ordered]@{
+        'Documents'  = @('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.md', '.csv', '.odt', '.ods', '.rtf', '.epub', '.mobi', '.xps', '.one')
+        'Images'     = @('.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.ico', '.heic', '.tif', '.tiff', '.raw', '.psd', '.ai', '.avif')
+        'Videos'     = @('.mp4', '.mkv', '.avi', '.mov', '.wmv', '.webm', '.flv', '.m4v', '.ts', '.mpg', '.mpeg')
+        'Audio'      = @('.mp3', '.wav', '.flac', '.m4a', '.ogg', '.aac', '.wma', '.opus', '.mid')
+        'Archives'   = @('.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz', '.tgz', '.cab')
+        'Installers' = @('.exe', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle', '.msu', '.apk', '.ipa')
+        'DiskImages' = @('.iso', '.img', '.vhd', '.vhdx', '.dmg', '.wim')
+        'Code'       = @('.js', '.ts', '.py', '.ps1', '.sh', '.bat', '.cmd', '.json', '.xml', '.yml', '.yaml', '.sql', '.ipynb', '.c', '.cpp', '.cs', '.java', '.go', '.rs', '.html', '.css')
+        'Fonts'      = @('.ttf', '.otf', '.woff', '.woff2')
+        'Torrents'   = @('.torrent')
+        'Subtitles'  = @('.srt', '.ass', '.vtt')
+    }
+    $skipExt = @('.crdownload', '.part', '.partial', '.tmp', '.download', '.opdownload', '.!ut')
+    $ageCutoff = (Get-Date).AddHours(-1)
+
+    $plan = [System.Collections.Generic.List[object]]::new()
+    foreach ($file in (Get-ChildItem -LiteralPath $dl -File -ErrorAction SilentlyContinue)) {
+        $ext = $file.Extension.ToLowerInvariant()
+        if ($file.Name -eq 'desktop.ini' -or $skipExt -contains $ext) { continue }
+        if ($file.LastWriteTime -gt $ageCutoff) { continue }
+        foreach ($cat in $categories.Keys) {
+            if ($categories[$cat] -contains $ext) {
+                $plan.Add([PSCustomObject]@{ File = $file; Category = $cat })
+                break
+            }
+        }
+    }
+    if ($plan.Count -eq 0) { Write-Host $L.DlNothing -ForegroundColor Green; return }
+
+    $groups = @($plan | Group-Object Category | Sort-Object Count -Descending)
+    $labels = foreach ($g in $groups) {
+        $size = [math]::Round((($g.Group.File | Measure-Object Length -Sum).Sum) / 1MB, 0)
+        "{0}  -  {1} file, {2:N0} MB" -f $g.Name, $g.Count, $size
+    }
+    $selectedIdx = Show-CheckboxMenu -Labels @($labels) -Title $L.DlTitle -Help $L.PickerHelp
+    if ($null -eq $selectedIdx) { Write-Host $L.NoInteract -ForegroundColor Yellow; return }
+    if ($selectedIdx.Count -eq 0) { Write-Host $L.NothingSel -ForegroundColor Yellow; return }
+
+    $undoLog = [System.Collections.Generic.List[object]]::new()
+    $moved = 0
+    foreach ($gi in $selectedIdx) {
+        $group = $groups[$gi]
+        $targetDir = Join-Path $dl $group.Name
+        if (-not (Test-Path -LiteralPath $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
+        foreach ($item in $group.Group) {
+            try {
+                $destPath = Join-Path $targetDir $item.File.Name
+                $counter = 1
+                while (Test-Path -LiteralPath $destPath) {
+                    $destPath = Join-Path $targetDir ("{0} ({1}){2}" -f $item.File.BaseName, $counter, $item.File.Extension)
+                    $counter++
+                }
+                Move-Item -LiteralPath $item.File.FullName -Destination $destPath
+                $undoLog.Add([PSCustomObject]@{ From = $item.File.FullName; To = $destPath })
+                $moved++
+            } catch {
+                Write-Host ("  × {0}: {1}" -f $item.File.Name, $_.Exception.Message) -ForegroundColor Red
+            }
+        }
+        Write-Host ("  √ {0}: {1} file" -f $group.Name, $group.Count) -ForegroundColor Green
+    }
+    if ($undoLog.Count -gt 0) {
+        $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+        $logDir = Join-Path $PSScriptRoot 'DownloadsLogs'
+        if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+        $undoPath = Join-Path $logDir "Undo-Downloads_$timestamp.ps1"
+        $undoLines = [System.Collections.Generic.List[string]]::new()
+        $undoLines.Add('$ErrorActionPreference = "Continue"')
+        foreach ($entry in $undoLog) {
+            $from = $entry.To -replace "'", "''"
+            $to = $entry.From -replace "'", "''"
+            $undoLines.Add("Move-Item -LiteralPath '$from' -Destination '$to' -ErrorAction Continue")
+        }
+        Set-Content -LiteralPath $undoPath -Value $undoLines -Encoding UTF8
+        $undoLog | Export-Csv -LiteralPath (Join-Path $logDir "moves_$timestamp.csv") -NoTypeInformation -Encoding UTF8
+        Write-Host ''
+        Write-Host ($L.DlDone -f $moved, $undoPath) -ForegroundColor Green
+    }
+}
+
+function Invoke-FlowInstall {
+    param([hashtable]$L, [string]$Package)
+    $npm = Get-Command npm -ErrorAction SilentlyContinue
+    if (-not $npm) { Write-Host $L.NeedNode -ForegroundColor Red; return }
+    try {
+        $ver = (& node --version) -replace '^v', ''
+        if ([version]$ver -lt [version]'18.0') { Write-Host $L.NeedNode -ForegroundColor Red; return }
+    } catch {}
+    # Chạy TRỰC TIẾP trong console (không spinner, không cửa sổ ẩn):
+    # - người dùng thấy tiến trình thật của npm/npx
+    # - installer TƯƠNG TÁC như Claudefy (có menu chọn) hoạt động bình thường
+    #   (trước đây chạy ẩn -> installer chờ phím trong cửa sổ vô hình = tưởng bị treo)
+    Write-Host ''
+    Write-C ("═══ {0} {1} ═══" -f $L.Installing, $Package) -Color Cyan
+    Write-Host ''
+    if ($Package -eq 'devradar') {
+        & npm install -g '@hasoftware/devradar'
+    } else {
+        & npx --yes '@hasoftware/claudefy'
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host ''
+        Write-C ("√ {0}" -f $L.InstallOk) -Color Green
+        Write-Host ''
+    } else {
+        Write-Host ''
+        Write-C ("× " + ($L.InstallFail -f "exit code $LASTEXITCODE")) -Color Red
+        Write-Host ''
+    }
+}
+

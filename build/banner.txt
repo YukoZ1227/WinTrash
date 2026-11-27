@@ -1,0 +1,7 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# WinTrash-CN —— 基于 WinTrash 的中文增强二创（fork）
+# 上游项目: https://github.com/hasoftware/WinTrash （MIT License）
+# 上游版权: Copyright (c) 2026 HASOFTWARE (hoanganhdev)
+# 本 fork 修改: 模块化重构 / 中国软件适配 / BrowserExt 模块 / 禁用上游自更新
+# 衍生声明: NOTICE.md    变更记录: CHANGELOG-CN.md    构建: build/merge.ps1
+# ══════════════════════════════════════════════════════════════════════════════

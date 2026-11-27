@@ -1,0 +1,143 @@
+# ════════════════════════ MAIN ════════════════════════
+
+# Chế độ test (Pester): dot-source script để lấy các hàm, không chạy main
+if ($env:WINTRASH_TEST -eq '1') { return }
+
+$tagline = 'WinTrash Toolkit — Windows leftovers scanner & cleaner | MIT License'
+
+function Invoke-OneAction {
+    param([hashtable]$L, [string]$Key)
+    switch ($Key) {
+        'scan'             { Invoke-FlowScan -L $L }
+        'clean'            { Invoke-FlowClean -L $L }
+        'downloads'        { Invoke-FlowDownloads -L $L }
+        'temp'             { Invoke-FlowTemp -L $L }
+        'restore'          { Invoke-FlowRestore -L $L }
+        'schedule'         { Invoke-FlowSchedule -L $L }
+        'ram'              { Invoke-FlowRamClean -L $L }
+        'license'          { Invoke-FlowLicenseCheck -L $L }
+        'devscan'          { Invoke-FlowClean -L $L -DevOnly }
+        'install-devradar' { Invoke-FlowInstall -L $L -Package 'devradar' }
+        'install-claudefy' { Invoke-FlowInstall -L $L -Package 'claudefy' }
+        'clean-resume'     { Invoke-FlowCleanResume -L $L }
+    }
+}
+
+# ---- Chế độ chạy thẳng (-Action): không wizard, không Clear-Host ----
+if ($Action) {
+    if (-not $Language) { $Language = 'vi' }
+    if (-not $Role) { $Role = 'User' }
+    $script:Language = $Language
+    $L = $i18n[$Language]
+    Show-Banner -Tagline $tagline
+    Show-Spinner -Label $L.Init
+    Invoke-OneAction -L $L -Key $Action
+    # Cửa sổ admin mở riêng cho clean-resume: giữ lại để người dùng đọc kết quả
+    if ($Action -eq 'clean-resume' -and (Test-Interactive)) { Read-Host $L.PressEnter | Out-Null }
+    return
+}
+
+# ---- Không tương tác mà cũng không có -Action: hướng dẫn rồi thoát ----
+if (-not (Test-Interactive)) {
+    $script:Language = if ($Language) { $Language } else { 'vi' }
+    Show-Banner -Tagline $tagline
+    Write-Host 'Console không tương tác. Dùng: .\WinTrash.ps1 -Language vi -Role User -Action scan|clean|temp|restore|downloads|schedule|ram|license'
+    return
+}
+
+# ---- WIZARD: mỗi bước một màn hình sạch (banner giữ trên đỉnh), có Quay lại ----
+function Show-WizardScreen {
+    Stop-LeakedSpinner      # dập spinner nền còn sót (nếu có) trước khi vẽ màn mới
+    Clear-PendingInput      # nuốt phím Enter bấm thừa để không nhảy màn hình
+    Clear-Screen            # xóa viewport + scrollback + con trỏ về (0,0)
+    Show-Banner -Tagline $tagline
+}
+
+$langChoice = $Language
+$roleChoice = $Role
+
+while ($true) {
+    # Bước 1: chọn ngôn ngữ
+    if (-not $langChoice) {
+        Show-WizardScreen
+        Write-Host $i18n.vi.ChooseLang -ForegroundColor Cyan
+        Write-Host '  1. Tiếng Việt'
+        Write-Host '  2. English'
+        Write-Host '  3. 中文'
+        Write-Host '  4. Русский'
+        $choice = Read-Host '>'
+        $langChoice = switch ($choice) { '1' { 'vi' } '2' { 'en' } '3' { 'zh' } '4' { 'ru' } default { $null } }
+        if (-not $langChoice) { continue }   # gõ sai -> hỏi lại
+    }
+    $script:Language = $langChoice
+    $L = $i18n[$langChoice]
+
+    # Kiểm tra cập nhật MỘT lần, ngay sau khi chọn ngôn ngữ
+    if (-not $script:updateChecked) {
+        $script:updateChecked = $true
+        if (Test-UpdatePrompt -L $L) {
+            # Đã thay file bằng bản mới -> chạy lại chính mình với ngôn ngữ đã chọn
+            & $PSCommandPath -Language $langChoice
+            return
+        }
+    }
+
+    # Bước 2: chọn vai trò (0 = quay lại chọn ngôn ngữ)
+    if (-not $roleChoice) {
+        Show-WizardScreen
+        Write-Host $L.ChooseRole -ForegroundColor Cyan
+        Write-Host ("  1. {0}" -f $L.RoleUser)
+        Write-Host ("  2. {0}" -f $L.RoleDev)
+        Write-Host ("  0. {0}" -f $L.Back) -ForegroundColor DarkGray
+        $choice = Read-Host '>'
+        if ($choice -eq '0') { $langChoice = $null; continue }
+        $roleChoice = switch ($choice) { '1' { 'User' } '2' { 'Developer' } default { $null } }
+        if (-not $roleChoice) { continue }
+    }
+    $Role = $roleChoice
+
+    # Bước 3: menu chính (B = đổi ngôn ngữ/vai trò, 0 = thoát)
+    $menuItems = [System.Collections.Generic.List[object]]::new()
+    $menuItems.Add(@{ Key = 'scan';      Label = $L.MenuScan })
+    $menuItems.Add(@{ Key = 'clean';     Label = $L.MenuClean })
+    $menuItems.Add(@{ Key = 'downloads'; Label = $L.MenuDl })
+    $menuItems.Add(@{ Key = 'temp';      Label = $L.MenuTemp })
+    $menuItems.Add(@{ Key = 'restore';   Label = $L.MenuRestore })
+    $menuItems.Add(@{ Key = 'schedule';  Label = $L.MenuSched })
+    $menuItems.Add(@{ Key = 'ram';       Label = $L.MenuRam })
+    $menuItems.Add(@{ Key = 'license';   Label = $L.MenuLicense })
+    if ($Role -eq 'Developer') {
+        $menuItems.Add(@{ Key = 'devscan';          Label = $L.MenuDevScan })
+        $menuItems.Add(@{ Key = 'install-devradar'; Label = $L.MenuRadar })
+        $menuItems.Add(@{ Key = 'install-claudefy'; Label = $L.MenuClaudefy })
+    }
+
+    $backToSetup = $false
+    while ($true) {
+        Show-WizardScreen
+        Write-Host ('═' * 60) -ForegroundColor Cyan
+        Write-Host ("  {0}   [{1} | {2}]" -f $L.MenuTitle, $script:Language.ToUpper(), $Role) -ForegroundColor Cyan
+        Write-Host ('═' * 60) -ForegroundColor Cyan
+        for ($mi = 0; $mi -lt $menuItems.Count; $mi++) {
+            Write-Host ("  {0}. {1}" -f ($mi + 1), $menuItems[$mi].Label)
+        }
+        Write-Host ("  B. {0}" -f $L.MenuSwitch) -ForegroundColor DarkGray
+        Write-Host ("  0. {0}" -f $L.MenuExit)
+
+        $choice = Read-Host $L.Prompt
+        if ($choice -eq '0') { return }
+        if ($choice -match '^[bB]$') { $roleChoice = $null; $backToSetup = $true; break }
+        $sel = 0
+        if ([int]::TryParse($choice, [ref]$sel) -and $sel -ge 1 -and $sel -le $menuItems.Count) {
+            Show-WizardScreen
+            Invoke-OneAction -L $L -Key $menuItems[$sel - 1].Key
+            Stop-LeakedSpinner
+            Clear-PendingInput
+            Read-Host $L.PressEnter | Out-Null
+        } else {
+            Write-Host $L.Invalid -ForegroundColor Red
+            Start-Sleep -Milliseconds 700
+        }
+    }
+    if ($backToSetup) { continue }
+}
