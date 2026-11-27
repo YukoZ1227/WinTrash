@@ -4,7 +4,7 @@ function Invoke-ScanServices {
         $exe = Resolve-CommandPath -CommandLine $svc.PathName
         if ($exe -and (Test-ExeMissing -ExePath $exe)) {
             Add-Finding -Category 'Services' -Name $svc.Name -Target $exe `
-                -Detail ("File service đã mất ({0} / {1})" -f $svc.StartMode, $svc.State) `
+                -Detail ("服务文件已丢失（{0} / {1}）" -f $svc.StartMode, $svc.State) `
                 -RemoveKind 'Service' -RemoveData @{ Name = $svc.Name }
         }
     }

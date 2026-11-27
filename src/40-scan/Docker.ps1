@@ -27,7 +27,7 @@ function Invoke-ScanDocker {
                 $name = [string](Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).DistributionName
                 if ($name -notmatch '^docker-desktop') { continue }
                 Add-Finding -Category 'Docker' -Name ("WSL distro: {0}" -f $name) -Target ($lxss + '\' + $key.PSChildName) `
-                    -Detail ("Đăng ký WSL distro của Docker Desktop đã gỡ - xóa key gỡ đăng ký khỏi wsl (backup .reg); nếu đang là distro mặc định, đặt lại bằng: wsl --set-default <tên>") `
+                    -Detail ("已卸载 Docker Desktop 残留的 WSL distro 注册——删除该注册表项即从 wsl 注销（先备份 .reg）；若它是默认 distro，请用以下命令重设：wsl --set-default <名称>") `
                     -Severity 'High' -RemoveKind 'RegKey' -RemoveData @{ PSPath = ($lxss + '\' + $key.PSChildName) }
             }
         }
@@ -46,8 +46,8 @@ function Invoke-ScanDocker {
         foreach ($dir in $dataDirs) {
             $size = Get-DirSizeMB -Path $dir
             if ($size -lt 1024) { continue }
-            Add-Finding -Category 'Docker' -Name 'Kho dữ liệu Docker (đang cài)' -Target $dir -SizeMB $size `
-                -Detail 'Docker còn cài - KHÔNG xóa tay; dọn image/cache bằng: docker system prune (thêm -a nếu muốn xóa cả image chưa dùng)' `
+            Add-Finding -Category 'Docker' -Name 'Docker 数据仓库（仍在安装）' -Target $dir -SizeMB $size `
+                -Detail 'Docker 仍安装中——请勿手动删除；用官方命令清理镜像/缓存：docker system prune（加 -a 可同时清除未使用的镜像）' `
                 -Severity 'Info'
         }
         return
@@ -58,13 +58,13 @@ function Invoke-ScanDocker {
         if ((Split-Path $dir -Leaf) -eq '.docker') {
             # Cấu hình + credential: đăng nhập registry (auths), cert/key TLS, context tới
             # engine từ xa - CLI chạy trong WSL/máy khác vẫn dùng được, không dám gọi "an toàn"
-            Add-Finding -Category 'Docker' -Name '.docker (cấu hình/credential)' -Target $dir -SizeMB $size `
-                -Detail 'Chứa đăng nhập registry, cert TLS, context engine từ xa - chỉ xóa nếu chắc chắn không còn dùng Docker ở bất kỳ dạng nào' `
+            Add-Finding -Category 'Docker' -Name '.docker（配置/凭据）' -Target $dir -SizeMB $size `
+                -Detail '包含 registry 登录凭据、TLS 证书、远程 engine context——仅在确定不再以任何形式使用 Docker 时才删除' `
                 -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $dir }
             continue
         }
         Add-Finding -Category 'Docker' -Name (Split-Path $dir -Leaf) -Target $dir -SizeMB $size `
-            -Detail 'Docker đã gỡ nhưng thư mục dữ liệu còn lại - tàn dư, xóa an toàn' -Severity 'High' `
+            -Detail 'Docker 已卸载但数据目录仍残留——属垃圾文件，可安全删除' -Severity 'High' `
             -RemoveKind 'RecycleDir' -RemoveData @{ Path = $dir }
     }
     # Thư mục cài đặt sót trong Program Files (exe chính đã mất nhưng folder còn)
@@ -72,7 +72,7 @@ function Invoke-ScanDocker {
     if (Test-Path -LiteralPath $installDir) {
         Add-Finding -Category 'Docker' -Name 'Docker (Program Files)' -Target $installDir `
             -SizeMB (Get-DirSizeMB -Path $installDir) `
-            -Detail 'Thư mục cài đặt còn sót sau khi gỡ Docker Desktop' -Severity 'High' `
+            -Detail '卸载 Docker Desktop 后残留的安装目录' -Severity 'High' `
             -RemoveKind 'RecycleDir' -RemoveData @{ Path = $installDir }
     }
 }

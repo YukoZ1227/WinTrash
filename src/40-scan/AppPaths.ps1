@@ -27,7 +27,7 @@ function Invoke-ScanAppPaths {
     }
     foreach ($m in $merged.Values) {
         Add-Finding -Category 'AppPaths' -Name $m.Name -Target $m.Target `
-            -Detail ("App Path chết ({0} view registry)" -f $m.Paths.Count) `
+            -Detail ("失效的 App Path（{0} 个注册表视图）" -f $m.Paths.Count) `
             -RemoveKind 'RegKeyMulti' -RemoveData @{ Paths = $m.Paths.ToArray() }
     }
 }

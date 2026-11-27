@@ -207,7 +207,7 @@ function Invoke-FlowRestore {
         if ($LASTEXITCODE -eq 0) {
             Write-StatusLine ("  √ reg import: {0}" -f $regFile.Name) -Color Green -Persist; $ok++
         } else {
-            Write-StatusLine ("  × reg import: {0} (cần admin?)" -f $regFile.Name) -Color Red -Persist; $fail++
+            Write-StatusLine ("  × reg import: {0}（需要管理员权限？）" -f $regFile.Name) -Color Red -Persist; $fail++
         }
     }
     # 2. Đăng ký lại scheduled task từ manifest
@@ -243,7 +243,7 @@ function Invoke-FlowRestore {
     }
     Write-Host ''
     Write-Host ($L.RestoreDone -f $ok, $fail) -ForegroundColor $(if ($fail) { 'Yellow' } else { 'Green' })
-    Write-Host 'Lưu ý: thư mục/file đã vào Recycle Bin thì Restore từ Recycle Bin của Windows.' -ForegroundColor DarkGray
+    Write-Host '提示：已进入回收站的目录/文件，请从 Windows 回收站恢复。' -ForegroundColor DarkGray
 }
 
 function Invoke-FlowTemp {

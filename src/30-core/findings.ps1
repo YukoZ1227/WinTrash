@@ -130,7 +130,7 @@ function Save-ScanHistoryAndDiff {
             foreach ($newId in ($newIds | Select-Object -First 10)) {
                 Write-Host ("    + {0}" -f $newId) -ForegroundColor DarkYellow
             }
-            if ($newIds.Count -gt 10) { Write-Host ("    ... và {0} mục nữa" -f ($newIds.Count - 10)) -ForegroundColor DarkGray }
+            if ($newIds.Count -gt 10) { Write-Host ("    ... 还有 {0} 项" -f ($newIds.Count - 10)) -ForegroundColor DarkGray }
         } catch {}
     } else {
         Write-Host ''

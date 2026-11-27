@@ -17,7 +17,7 @@ function Invoke-ScanNativeMsg {
             $keyPath = Join-Path $base $sub.PSChildName
             if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
                 Add-Finding -Category 'NativeMsg' -Name $sub.PSChildName -Target $manifest `
-                    -Detail "Manifest JSON đã mất - đăng ký tại $base" `
+                    -Detail "Manifest JSON 已丢失——注册于 $base" `
                     -RemoveKind 'RegKey' -RemoveData @{ PSPath = $keyPath }
                 continue
             }
@@ -28,7 +28,7 @@ function Invoke-ScanNativeMsg {
                     if ($exePath -notmatch '^[A-Za-z]:\\') { $exePath = Join-Path (Split-Path $manifest -Parent) $exePath }
                     if (Test-ExeMissing -ExePath $exePath) {
                         Add-Finding -Category 'NativeMsg' -Name $sub.PSChildName -Target $exePath `
-                            -Detail "Exe trong manifest đã mất - đăng ký tại $base" `
+                            -Detail "manifest 中的 exe 已丢失——注册于 $base" `
                             -RemoveKind 'RegKey' -RemoveData @{ PSPath = $keyPath }
                     }
                 }

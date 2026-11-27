@@ -24,12 +24,12 @@ function Invoke-ScanWSL {
                 $driveRoot = $null
                 try { $driveRoot = [System.IO.Path]::GetPathRoot($base) } catch {}
                 if ($driveRoot -and -not (Test-Path -LiteralPath $driveRoot)) {
-                    Add-Finding -Category 'WSL' -Name ("Distro trên ổ không truy cập được: {0}" -f $name) -Target $base `
-                        -Detail 'Ổ đĩa chứa distro hiện không thấy (chưa cắm? BitLocker khóa?) - không kết luận gì, không xóa' `
+                    Add-Finding -Category 'WSL' -Name ("distro 所在磁盘无法访问：{0}" -f $name) -Target $base `
+                        -Detail '存放 distro 的磁盘当前不可见（未插入？BitLocker 未解锁？）——不做结论，不删除' `
                         -Severity 'Info'
                 } else {
-                    Add-Finding -Category 'WSL' -Name ("Distro mồ côi: {0}" -f $name) -Target $base `
-                        -Detail 'Đăng ký trong Lxss nhưng thư mục dữ liệu đã mất (ổ đĩa vẫn truy cập được) - distro hỏng, wsl không khởi động được nó nữa' `
+                    Add-Finding -Category 'WSL' -Name ("孤儿 distro：{0}" -f $name) -Target $base `
+                        -Detail '在 Lxss 中已注册但数据目录丢失（磁盘仍可访问）——distro 已损坏，wsl 无法再启动它' `
                         -RemoveKind 'RegKey' -RemoveData @{ PSPath = ($lxss + '\' + $key.PSChildName) }
                 }
             }
@@ -38,8 +38,8 @@ function Invoke-ScanWSL {
         # cho tới khi người dùng tự đặt lại (chỉ báo, không tự sửa)
         $defaultGuid = [string](Get-ItemProperty -Path $lxss -ErrorAction SilentlyContinue).DefaultDistribution
         if ($defaultGuid -and -not (Test-Path ($lxss + '\' + $defaultGuid))) {
-            Add-Finding -Category 'WSL' -Name 'DefaultDistribution trỏ distro không tồn tại' -Target ($lxss + '\DefaultDistribution') `
-                -Detail ("Con trỏ default = {0} nhưng không còn đăng ký nào như vậy - đặt lại bằng: wsl --set-default <tên distro>" -f $defaultGuid) `
+            Add-Finding -Category 'WSL' -Name 'DefaultDistribution 指向不存在的 distro' -Target ($lxss + '\DefaultDistribution') `
+                -Detail ("默认指针 = {0}，但已无此注册项——请用以下命令重设：wsl --set-default <distro 名称>" -f $defaultGuid) `
                 -Severity 'Info'
         }
     }
@@ -73,9 +73,9 @@ function Invoke-ScanWSL {
         if ($pkgCandidates.Count -gt 0) {
             try { $families = @((Get-AppxPackage -ErrorAction Stop).PackageFamilyName) } catch { $families = $null }
             if ($null -eq $families) {
-                Add-Finding -Category 'WSL' -Name 'Không xác định được trạng thái gói Store' `
-                    -Target ("{0} thư mục có ext4.vhdx trong Packages" -f $pkgCandidates.Count) `
-                    -Detail 'Get-AppxPackage lỗi - bỏ qua nhóm này cho an toàn; quét lại bằng Windows PowerShell 5.1 để kiểm tra đầy đủ' `
+                Add-Finding -Category 'WSL' -Name '无法确定 Store 应用包状态' `
+                    -Target ("Packages 中有 {0} 个目录含 ext4.vhdx" -f $pkgCandidates.Count) `
+                    -Detail 'Get-AppxPackage 出错——为安全起见跳过该组；请用 Windows PowerShell 5.1 重新扫描以完整检查' `
                     -Severity 'Info'
             }
         }
@@ -84,17 +84,17 @@ function Invoke-ScanWSL {
                 if ($null -eq $families) { continue }
                 if ($families -contains $c.Pkg) { continue }
             }
-            Add-Finding -Category 'WSL' -Name 'Dữ liệu distro không còn đăng ký' -Target $c.Remove `
+            Add-Finding -Category 'WSL' -Name '已无注册的 distro 数据' -Target $c.Remove `
                 -SizeMB (Get-DirSizeMB -Path $c.Remove) `
-                -Detail 'Có ext4.vhdx nhưng WSL không đăng ký distro nào ở đây (unregister/gỡ sót) - xem kỹ trước khi xóa' `
+                -Detail '存在 ext4.vhdx 但 WSL 未在此注册任何 distro（已注销/卸载残留）——删除前请仔细确认' `
                 -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $c.Remove }
         }
     }
     # Thư mục WSL1 legacy (%LOCALAPPDATA%\lxss - kiến trúc cũ trước Windows 1709)
     $legacy = Join-Path $env:LOCALAPPDATA 'lxss'
     if ((Test-Path -LiteralPath $legacy) -and ($registered -notcontains $legacy.TrimEnd('\').ToLowerInvariant())) {
-        Add-Finding -Category 'WSL' -Name 'Thư mục WSL1 legacy (lxss)' -Target $legacy -SizeMB (Get-DirSizeMB -Path $legacy) `
-            -Detail 'Kiến trúc WSL1 cũ (trước Windows 1709) - WSL hiện tại không dùng; xem kỹ trước khi xóa' `
+        Add-Finding -Category 'WSL' -Name 'WSL1 旧版目录（lxss）' -Target $legacy -SizeMB (Get-DirSizeMB -Path $legacy) `
+            -Detail '旧版 WSL1 架构（早于 Windows 1709）——现行 WSL 不再使用；删除前请仔细确认' `
             -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $legacy }
     }
 }

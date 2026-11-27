@@ -66,8 +66,8 @@ function Invoke-SelfUpdate {
         # Kiểm tra file tải về: phải parse được và đúng là WinTrash
         $errs = $null
         [void][System.Management.Automation.Language.Parser]::ParseFile($tmp, [ref]$null, [ref]$errs)
-        if ($errs.Count -gt 0) { throw 'file tải về bị lỗi cú pháp' }
-        if ((Get-Content -LiteralPath $tmp -Raw) -notmatch 'WinTrashVersion') { throw 'file tải về không hợp lệ' }
+        if ($errs.Count -gt 0) { throw '下载的文件存在语法错误' }
+        if ((Get-Content -LiteralPath $tmp -Raw) -notmatch 'WinTrashVersion') { throw '下载的文件无效' }
         # Backup bản hiện tại rồi thay thế
         Copy-Item -LiteralPath $PSCommandPath -Destination ($PSCommandPath + '.bak') -Force
         Copy-Item -LiteralPath $tmp -Destination $PSCommandPath -Force

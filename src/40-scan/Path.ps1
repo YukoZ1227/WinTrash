@@ -12,16 +12,16 @@ function Invoke-ScanPath {
             $pos++
             $rd = @{ Scope = $scope; Position = $pos }
             if ([string]::IsNullOrWhiteSpace($entry)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target '<rỗng>' -Detail 'Mục rỗng (thừa dấu ;)' -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target '<空>' -Detail '空条目（多余的 ;）' -RemoveKind 'PathEntry' -RemoveData $rd
                 continue
             }
             $expanded = [Environment]::ExpandEnvironmentVariables($entry.Trim().Trim('"'))
             $norm = $expanded.TrimEnd('\', '/').ToLowerInvariant()
             if ($seen.ContainsKey($norm)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "Trùng lặp với mục #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "与条目 #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
             } else { $seen[$norm] = $pos }
             if (-not (Test-Path -LiteralPath $expanded)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail 'Thư mục không tồn tại' -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail '目录不存在' -RemoveKind 'PathEntry' -RemoveData $rd
             }
         }
     }

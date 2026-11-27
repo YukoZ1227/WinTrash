@@ -20,7 +20,7 @@ function Invoke-ScanVendorReg {
                 try { $subCount = $sub.SubKeyCount; $valCount = $sub.ValueCount } finally { $sub.Close() }
                 $sev = if ($subCount -eq 0 -and $valCount -eq 0) { 'Info' } else { 'Medium' }
                 Add-Finding -Category 'VendorReg' -Name $name -Target ("{0}\Software\{1}" -f $rootInfo.Label, $name) `
-                    -Detail ("Không khớp app nào đang cài ({0} subkey, {1} value)" -f $subCount, $valCount) -Severity $sev `
+                    -Detail ("不匹配任何已安装应用（{0} 个子键，{1} 个值）" -f $subCount, $valCount) -Severity $sev `
                     -RemoveKind 'RegKey' -RemoveData @{ PSPath = ("{0}:\SOFTWARE\{1}" -f $rootInfo.Label, $name) }
             }
         } finally { $root.Close() }

@@ -19,7 +19,7 @@ function Invoke-ScanShortcuts {
                 if ($target -notmatch '^[A-Za-z]:\\') { continue }
                 if ((Test-ExeMissing -ExePath $target) -and -not (Test-Path -LiteralPath $target -PathType Container)) {
                     Add-Finding -Category 'Shortcuts' -Name $lnkFile.Name -Target $target `
-                        -Detail ("Shortcut chết tại {0}" -f $lnkFile.DirectoryName) -Severity 'Medium' `
+                        -Detail ("失效的快捷方式，位于 {0}" -f $lnkFile.DirectoryName) -Severity 'Medium' `
                         -RemoveKind 'RecycleFile' -RemoveData @{ Path = $lnkFile.FullName }
                 }
             } catch {}

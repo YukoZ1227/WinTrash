@@ -4,8 +4,8 @@ function Invoke-ScanDefender {
         if ([string]::IsNullOrWhiteSpace($path) -or $path -like 'N/A*') { continue }
         $expanded = [Environment]::ExpandEnvironmentVariables($path)
         if (-not (Test-Path -LiteralPath $expanded)) {
-            Add-Finding -Category 'Defender' -Name 'ExclusionPath mồ côi' -Target $path `
-                -Detail 'Exclusion trỏ đường dẫn không tồn tại - vùng mù antivirus vô nghĩa' -Severity 'Medium' `
+            Add-Finding -Category 'Defender' -Name '失效的 ExclusionPath' -Target $path `
+                -Detail '排除项指向不存在的路径——毫无意义的杀毒盲区' -Severity 'Medium' `
                 -RemoveKind 'DefenderPath' -RemoveData @{ Value = $path }
         }
     }
@@ -13,13 +13,13 @@ function Invoke-ScanDefender {
         if ([string]::IsNullOrWhiteSpace($proc) -or $proc -like 'N/A*') { continue }
         $expanded = [Environment]::ExpandEnvironmentVariables($proc)
         if ($expanded -match '^[A-Za-z]:\\' -and (Test-ExeMissing -ExePath $expanded)) {
-            Add-Finding -Category 'Defender' -Name 'ExclusionProcess mồ côi' -Target $proc `
-                -Detail 'Process exclusion cho exe không còn' -Severity 'Medium' `
+            Add-Finding -Category 'Defender' -Name '失效的 ExclusionProcess' -Target $proc `
+                -Detail '进程排除项对应的 exe 已不存在' -Severity 'Medium' `
                 -RemoveKind 'DefenderProcess' -RemoveData @{ Value = $proc }
         }
     }
     if (@($pref.ExclusionPath) -like 'N/A*') {
-        Write-Warning 'Defender ẩn exclusions với non-admin - chạy admin để quét đầy đủ.'
+        Write-Warning 'Defender 对非管理员隐藏排除项——请以管理员身份运行以完整扫描。'
     }
 }
 

@@ -2,6 +2,17 @@
 
 版本号方案：`<上游版本>+cn.<n>`。上游变更见上游原文 `CHANGELOG.md`。
 
+## [1.5.0+cn.3] - 2026-11-27
+
+### 修改
+- **扫描发现条目全面汉化（M2b）**：19 个扫描模块 + 开发环境扫描（`40-scan`、`45-dev`、`70-extras/license`、`50-remove`）共 39 处发现条目的 Name/Detail 文案由越南语硬编码改为中文，覆盖 Path / Tasks / WSL / Docker / Certs / Defender / Firewall / Folders / IFEO / NativeMsg / EnvVars / Protocols / Services / Shortcuts / Startup / Uninstall / VendorReg / AppPaths / devscan / license 等模块；报告详情列与控制台明细均已中文化。
+- 错误与提示文案汉化：移除流程 throw 消息、reg import 失败提示、自更新校验消息、非交互用法说明。
+- 四语言包 `NoteVi` 提示更新为「发现条目的技术详情已汉化为中文」。
+
+### 说明
+- 文案保留英文术语与命令/路径原文（WSL distro、docker system prune 等），面向中国用户的直读体验。
+- 上一版（`1.5.0+cn.2`）已知限制已全部处理完毕。
+
 ## [1.5.0+cn.2] - 2026-11-27
 
 ### 修改

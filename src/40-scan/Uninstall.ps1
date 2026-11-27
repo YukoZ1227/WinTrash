@@ -11,7 +11,7 @@ function Invoke-ScanUninstall {
         if ($exe -and (Test-ExeMissing -ExePath $exe)) {
             $psPath = $app.PSPath -replace '^Microsoft\.PowerShell\.Core\\', ''
             Add-Finding -Category 'Uninstall' -Name $app.DisplayName -Target $exe `
-                -Detail 'Uninstaller đã mất - mục ma trong Add/Remove Programs' `
+                -Detail '卸载程序已丢失——“添加/删除程序”中的幽灵条目' `
                 -RemoveKind 'RegKey' -RemoveData @{ PSPath = $psPath }
         }
     }

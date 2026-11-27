@@ -7,7 +7,7 @@ function Invoke-ScanTasks {
             if ($exec -notmatch '^[A-Za-z]:\\') { continue }
             if (Test-ExeMissing -ExePath $exec) {
                 Add-Finding -Category 'Tasks' -Name ($task.TaskPath + $task.TaskName) -Target $exec `
-                    -Detail ("State: {0}" -f $task.State) `
+                    -Detail ("状态: {0}" -f $task.State) `
                     -RemoveKind 'Task' -RemoveData @{ TaskPath = $task.TaskPath; TaskName = $task.TaskName }
             }
         }

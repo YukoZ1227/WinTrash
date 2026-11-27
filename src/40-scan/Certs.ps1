@@ -10,14 +10,14 @@ function Invoke-ScanCerts {
                 if ($subject -match [regex]::Escape($pat)) { $matchedTool = $pat; break }
             }
             if ($matchedTool) {
-                Add-Finding -Category 'Certs' -Name ("Root CA của tool: {0}" -f $matchedTool) `
-                    -Target ("{0} (hết hạn {1})" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Detail ("Store: {0} | Thumbprint: {1} - nếu đã gỡ tool, xóa bằng certmgr.msc (không tự động)" -f $storePath, $cert.Thumbprint) -Severity 'Medium'
+                Add-Finding -Category 'Certs' -Name ("工具 Root CA：{0}" -f $matchedTool) `
+                    -Target ("{0}（{1} 过期）" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                    -Detail ("Store: {0} | 指纹: {1}——若已卸载该工具，请用 certmgr.msc 手动删除（不自动删除）" -f $storePath, $cert.Thumbprint) -Severity 'Medium'
             }
             elseif ($storePath -eq 'Cert:\CurrentUser\Root' -and $cert.Subject -eq $cert.Issuer -and $subject -notmatch $publicCAs) {
-                Add-Finding -Category 'Certs' -Name 'Root CA tự ký bất thường (store user)' `
-                    -Target ("{0} (hết hạn {1})" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Detail ("Thumbprint: {0} - xác minh có chủ đích không (dev cert do dotnet/IIS tạo là bình thường)" -f $cert.Thumbprint) -Severity 'Info'
+                Add-Finding -Category 'Certs' -Name '异常自签名 Root CA（用户 store）' `
+                    -Target ("{0}（{1} 过期）" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                    -Detail ("指纹: {0}——请确认是否有意安装（dotnet/IIS 生成的开发证书属正常）" -f $cert.Thumbprint) -Severity 'Info'
             }
         }
     }

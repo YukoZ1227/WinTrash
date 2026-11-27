@@ -14,7 +14,7 @@ function Invoke-ScanStartup {
             if ($prop.Name -in 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider') { continue }
             $exe = Resolve-CommandPath -CommandLine ([string]$prop.Value)
             if ($exe -and (Test-ExeMissing -ExePath $exe)) {
-                Add-Finding -Category 'Startup' -Name $prop.Name -Target $exe -Detail "Run-key tại $key" `
+                Add-Finding -Category 'Startup' -Name $prop.Name -Target $exe -Detail "Run 项位于 $key" `
                     -RemoveKind 'RegValue' -RemoveData @{ PSPath = $key; Value = $prop.Name }
             }
         }
@@ -32,7 +32,7 @@ function Invoke-ScanStartup {
                     $exe = Resolve-CommandPath -CommandLine ([string]$prop.Value)
                     if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                         Add-Finding -Category 'Startup' -Name ("[{0}] {1}" -f $up.Name, $prop.Name) -Target $exe `
-                            -Detail "Run-key của user $($up.Name)" `
+                            -Detail "用户 $($up.Name) 的 Run 项" `
                             -RemoveKind 'RegValue' -RemoveData @{ PSPath = $hkuKey; Value = $prop.Name }
                     }
                 }
@@ -45,7 +45,7 @@ function Invoke-ScanStartup {
                 $exe = Resolve-CommandPath -CommandLine $entry.Command
                 if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                     Add-Finding -Category 'Startup' -Name ("[{0}] {1}" -f $up.Name, $entry.Value) -Target $exe `
-                        -Detail ("Run-key của user {0} (hive offline)" -f $up.Name) `
+                        -Detail ("用户 {0} 的 Run 项（离线 hive）" -f $up.Name) `
                         -RemoveKind 'OfflineRegValue' `
                         -RemoveData @{ Hive = (Join-Path $up.Path 'NTUSER.DAT'); SubKey = $entry.SubKey; Value = $entry.Value }
                 }
@@ -67,7 +67,7 @@ function Invoke-ScanStartup {
             try {
                 $target = $shell.CreateShortcut($item.FullName).TargetPath
                 if ($target -and (Test-ExeMissing -ExePath $target)) {
-                    Add-Finding -Category 'Startup' -Name $item.Name -Target $target -Detail "Shortcut startup tại $dir" `
+                    Add-Finding -Category 'Startup' -Name $item.Name -Target $target -Detail "启动文件夹快捷方式，位于 $dir" `
                         -RemoveKind 'RecycleFile' -RemoveData @{ Path = $item.FullName }
                 }
             } catch {}

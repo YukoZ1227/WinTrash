@@ -16,11 +16,11 @@ function Invoke-ScanFirewall {
             $rule = $f | Get-NetFirewallRule -ErrorAction SilentlyContinue
             $ruleName = if ($rule) { $rule.DisplayName } else { $f.InstanceID }
             $ruleId = if ($rule) { $rule.Name } else { $f.InstanceID }
-            Add-Finding -Category 'Firewall' -Name $ruleName -Target $exe -Detail 'Rule cho chương trình đã mất' -Severity 'Info' `
+            Add-Finding -Category 'Firewall' -Name $ruleName -Target $exe -Detail '指向已丢失程序的防火墙规则' -Severity 'Info' `
                 -RemoveKind 'Firewall' -RemoveData @{ RuleName = $ruleId }
         }
     } catch {
-        Write-Warning "Không quét được firewall: $($_.Exception.Message)"
+        Write-Warning "无法扫描防火墙：$($_.Exception.Message)"
     }
 }
 

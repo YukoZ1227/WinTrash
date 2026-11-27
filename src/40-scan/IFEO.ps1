@@ -12,11 +12,11 @@ function Invoke-ScanIFEO {
                 $psPath = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$subName"
                 if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                     Add-Finding -Category 'IFEO' -Name $subName -Target $debugger `
-                        -Detail 'Debugger hijack trỏ exe đã mất - tàn dư hoặc dấu vết malware cũ' `
+                        -Detail 'Debugger 劫持指向已丢失的 exe——残留文件或旧恶意软件痕迹' `
                         -RemoveKind 'RegValue' -RemoveData @{ PSPath = $psPath; Value = 'Debugger' }
                 } else {
                     Add-Finding -Category 'IFEO' -Name $subName -Target $debugger `
-                        -Detail 'Debugger đang gắn - xác minh là chủ đích (vd: vsjitdebugger)' -Severity 'Info'
+                        -Detail 'Debugger 仍在挂接——请确认是有意设置（如 vsjitdebugger）' -Severity 'Info'
                 }
             } finally { $sub.Close() }
         }

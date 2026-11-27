@@ -80,10 +80,10 @@ function Remove-SelectedFindings {
                         } catch { $protoErrors.Add($_.Exception.Message) }
                     }
                     if ($protoErrors.Count -gt 0) {
-                        if ($deletedAny) { throw ('đã xóa 1 hive, hive còn lại lỗi: ' + ($protoErrors -join '; ')) }
+                        if ($deletedAny) { throw ('已删除 1 个 hive，其余 hive 删除出错：' + ($protoErrors -join '; ')) }
                         throw ($protoErrors -join '; ')
                     }
-                    if (-not $deletedAny) { throw 'không tìm thấy key ở hive nào (đã bị xóa trước đó?)' }
+                    if (-not $deletedAny) { throw '未在任何 hive 中找到该注册表项（可能已被提前删除？）' }
                 }
                 'RegValue' {
                     # Value đã biến mất (bản chiếu WOW64 / đã dọn trước đó) = mục tiêu đạt được -> OK
@@ -116,7 +116,7 @@ function Remove-SelectedFindings {
                         try { $key.DeleteValue($od.Value, $false) } finally { $key.Close() }
                         return 'ok'
                     }
-                    if ($null -eq $offlineResult) { throw 'không nạp được hive (user vừa đăng nhập? thử lại sau)' }
+                    if ($null -eq $offlineResult) { throw '无法加载 hive（该用户刚登录？请稍后再试）' }
                 }
                 'RegKeyMulti' {
                     # Một finding đại diện cho cùng key ở nhiều view registry (64-bit + WOW6432Node):
@@ -136,7 +136,7 @@ function Remove-SelectedFindings {
                     & reg.exe export ("HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\" + $f.RemoveData.Name) (Join-Path $backupDir "service_$($f.RemoveData.Name).reg") /y | Out-Null
                     Stop-Service -Name $f.RemoveData.Name -Force -ErrorAction SilentlyContinue
                     & sc.exe delete $f.RemoveData.Name | Out-Null
-                    if ($LASTEXITCODE -ne 0) { throw "sc delete mã lỗi $LASTEXITCODE (cần admin?)" }
+                    if ($LASTEXITCODE -ne 0) { throw "sc delete 错误码 $LASTEXITCODE（需要管理员权限？）" }
                 }
                 'Task' {
                     $safe = ($f.RemoveData.TaskName -replace '[^\w\.-]', '_')
@@ -147,7 +147,7 @@ function Remove-SelectedFindings {
                         -Value ("task_$safe.xml|{0}|{1}" -f $f.RemoveData.TaskPath, $f.RemoveData.TaskName) -Encoding UTF8
                     Unregister-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -Confirm:$false -ErrorAction SilentlyContinue
                     if (Get-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -ErrorAction SilentlyContinue) {
-                        throw 'Task vẫn còn (cần admin?)'
+                        throw '计划任务仍存在（需要管理员权限？）'
                     }
                 }
                 'Firewall' {
@@ -204,7 +204,7 @@ function Remove-SelectedFindings {
             $root = if ($hive -eq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
             $key = $root.OpenSubKey($subKey, $true)
             try { $key.SetValue('Path', ($keep -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
-            Write-Host ("  √ [Path] {0}: xóa {1} mục" -f $scope, $pathChanges[$scope].Count) -ForegroundColor Green
+            Write-Host ("  √ [Path] {0}: 已删除 {1} 项" -f $scope, $pathChanges[$scope].Count) -ForegroundColor Green
             $log.Add("OK   [Path] $scope - removed $($pathChanges[$scope].Count) entries")
             $ok += $pathChanges[$scope].Count
         } catch {

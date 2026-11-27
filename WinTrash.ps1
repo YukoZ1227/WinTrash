@@ -128,7 +128,7 @@ $i18n = @{
         DlDone      = 'Đã sắp xếp {0} file. Hoàn tác: {1}'
         ReportSaved = 'Báo cáo HTML: {0}'
         Found       = 'phát hiện'
-        NoteVi      = 'Lưu ý: khung báo cáo đã song ngữ (Việt/Anh); chi tiết các mục vẫn là tiếng Việt (module upstream).'
+        NoteVi      = 'Lưu ý: khung báo cáo đã song ngữ (Việt/Anh); chi tiết các mục đã dịch sang tiếng Trung (M2b).'
         MenuRam     = 'Dọn RAM (nhẹ nhàng / bất chấp)'
         RamTitle    = 'DỌN RAM - chọn chế độ'
         RamStatus   = 'RAM trống: {0:N0} MB / {1:N0} MB tổng'
@@ -261,7 +261,7 @@ $i18n = @{
         DlDone      = 'Organized {0} files. Undo: {1}'
         ReportSaved = 'HTML report: {0}'
         Found       = 'found'
-        NoteVi      = 'Note: report frame is bilingual (EN/zh); finding details are still Vietnamese (upstream modules).'
+        NoteVi      = 'Note: report frame is bilingual (EN/zh); finding details are now in Chinese (M2b).'
         MenuRam     = 'Clean RAM (soft / aggressive)'
         RamTitle    = 'CLEAN RAM - pick a mode'
         RamStatus   = 'Free RAM: {0:N0} MB / {1:N0} MB total'
@@ -394,7 +394,7 @@ $i18n = @{
         DlDone      = '已整理 {0} 个文件。撤销：{1}'
         ReportSaved = 'HTML 报告：{0}'
         Found       = '发现'
-        NoteVi      = '注：报告框架已双语（中/英）；发现条目的技术详情仍为越南语（来自上游扫描模块）。'
+        NoteVi      = '注：报告框架已双语（中/英）；发现条目的技术详情已汉化为中文（M2b）。'
         MenuRam     = '清理内存（温和 / 强力）'
         RamTitle    = '清理内存 - 选择模式'
         RamStatus   = '可用内存：{0:N0} MB / 共 {1:N0} MB'
@@ -527,7 +527,7 @@ $i18n = @{
         DlDone      = 'Организовано файлов: {0}. Откат: {1}'
         ReportSaved = 'HTML-отчёт: {0}'
         Found       = 'найдено'
-        NoteVi      = 'Примечание: каркас отчёта двуязычен (кит./англ.); детали находок пока на вьетнамском.'
+        NoteVi      = 'Примечание: каркас отчёта двуязычен (кит./англ.); детали находок переведены на китайский (M2b).'
         MenuRam     = 'Очистка ОЗУ (мягкая / жёсткая)'
         RamTitle    = 'ОЧИСТКА ОЗУ - выберите режим'
         RamStatus   = 'Свободно ОЗУ: {0:N0} МБ / всего {1:N0} МБ'
@@ -1300,7 +1300,7 @@ function Save-ScanHistoryAndDiff {
             foreach ($newId in ($newIds | Select-Object -First 10)) {
                 Write-Host ("    + {0}" -f $newId) -ForegroundColor DarkYellow
             }
-            if ($newIds.Count -gt 10) { Write-Host ("    ... và {0} mục nữa" -f ($newIds.Count - 10)) -ForegroundColor DarkGray }
+            if ($newIds.Count -gt 10) { Write-Host ("    ... 还有 {0} 项" -f ($newIds.Count - 10)) -ForegroundColor DarkGray }
         } catch {}
     } else {
         Write-Host ''
@@ -1343,16 +1343,16 @@ function Invoke-ScanPath {
             $pos++
             $rd = @{ Scope = $scope; Position = $pos }
             if ([string]::IsNullOrWhiteSpace($entry)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target '<rỗng>' -Detail 'Mục rỗng (thừa dấu ;)' -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target '<空>' -Detail '空条目（多余的 ;）' -RemoveKind 'PathEntry' -RemoveData $rd
                 continue
             }
             $expanded = [Environment]::ExpandEnvironmentVariables($entry.Trim().Trim('"'))
             $norm = $expanded.TrimEnd('\', '/').ToLowerInvariant()
             if ($seen.ContainsKey($norm)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "Trùng lặp với mục #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "与条目 #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
             } else { $seen[$norm] = $pos }
             if (-not (Test-Path -LiteralPath $expanded)) {
-                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail 'Thư mục không tồn tại' -RemoveKind 'PathEntry' -RemoveData $rd
+                Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail '目录不存在' -RemoveKind 'PathEntry' -RemoveData $rd
             }
         }
     }
@@ -1372,7 +1372,7 @@ function Invoke-ScanEnvVars {
                 if ($value -notmatch '^[A-Za-z]:\\' -or $value.Contains(';')) { continue }
                 $expanded = [Environment]::ExpandEnvironmentVariables($value)
                 if (-not (Test-Path -LiteralPath $expanded)) {
-                    Add-Finding -Category 'EnvVars' -Name "$($loc.Scope): $name" -Target $value -Detail 'Biến trỏ vào đường dẫn không tồn tại' `
+                    Add-Finding -Category 'EnvVars' -Name "$($loc.Scope): $name" -Target $value -Detail '环境变量指向不存在的路径' `
                         -RemoveKind 'RegValue' -RemoveData @{ PSPath = ("{0}:\{1}" -f $loc.Hive, $loc.SubKey); Value = $name }
                 }
             }
@@ -1431,7 +1431,7 @@ function Invoke-ScanFolders {
 
             $files = @(Get-ChildItem -LiteralPath $folder.FullName -Recurse -File -Force -ErrorAction SilentlyContinue)
             if ($files.Count -eq 0) {
-                Add-Finding -Category 'Folders' -Name $folder.Name -Target $folder.FullName -Detail 'Thư mục rỗng hoàn toàn' -Severity 'Info' `
+                Add-Finding -Category 'Folders' -Name $folder.Name -Target $folder.FullName -Detail '完全空目录' -Severity 'Info' `
                     -RemoveKind 'RecycleDir' -RemoveData @{ Path = $folder.FullName }
                 continue
             }
@@ -1444,7 +1444,7 @@ function Invoke-ScanFolders {
             }
             if ($lastUsed -lt $staleCutoff) {
                 Add-Finding -Category 'Folders' -Name $folder.Name -Target $folder.FullName `
-                    -Detail ("Không khớp app nào; không dùng từ {0}" -f $lastUsed.ToString('yyyy-MM-dd')) -Severity 'Medium' -SizeMB $sizeMB `
+                    -Detail ("不匹配任何已安装应用；自 {0} 起未使用" -f $lastUsed.ToString('yyyy-MM-dd')) -Severity 'Medium' -SizeMB $sizeMB `
                     -RemoveKind 'RecycleDir' -RemoveData @{ Path = $folder.FullName }
             }
         }
@@ -1457,7 +1457,7 @@ function Invoke-ScanServices {
         $exe = Resolve-CommandPath -CommandLine $svc.PathName
         if ($exe -and (Test-ExeMissing -ExePath $exe)) {
             Add-Finding -Category 'Services' -Name $svc.Name -Target $exe `
-                -Detail ("File service đã mất ({0} / {1})" -f $svc.StartMode, $svc.State) `
+                -Detail ("服务文件已丢失（{0} / {1}）" -f $svc.StartMode, $svc.State) `
                 -RemoveKind 'Service' -RemoveData @{ Name = $svc.Name }
         }
     }
@@ -1479,7 +1479,7 @@ function Invoke-ScanStartup {
             if ($prop.Name -in 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider') { continue }
             $exe = Resolve-CommandPath -CommandLine ([string]$prop.Value)
             if ($exe -and (Test-ExeMissing -ExePath $exe)) {
-                Add-Finding -Category 'Startup' -Name $prop.Name -Target $exe -Detail "Run-key tại $key" `
+                Add-Finding -Category 'Startup' -Name $prop.Name -Target $exe -Detail "Run 项位于 $key" `
                     -RemoveKind 'RegValue' -RemoveData @{ PSPath = $key; Value = $prop.Name }
             }
         }
@@ -1497,7 +1497,7 @@ function Invoke-ScanStartup {
                     $exe = Resolve-CommandPath -CommandLine ([string]$prop.Value)
                     if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                         Add-Finding -Category 'Startup' -Name ("[{0}] {1}" -f $up.Name, $prop.Name) -Target $exe `
-                            -Detail "Run-key của user $($up.Name)" `
+                            -Detail "用户 $($up.Name) 的 Run 项" `
                             -RemoveKind 'RegValue' -RemoveData @{ PSPath = $hkuKey; Value = $prop.Name }
                     }
                 }
@@ -1510,7 +1510,7 @@ function Invoke-ScanStartup {
                 $exe = Resolve-CommandPath -CommandLine $entry.Command
                 if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                     Add-Finding -Category 'Startup' -Name ("[{0}] {1}" -f $up.Name, $entry.Value) -Target $exe `
-                        -Detail ("Run-key của user {0} (hive offline)" -f $up.Name) `
+                        -Detail ("用户 {0} 的 Run 项（离线 hive）" -f $up.Name) `
                         -RemoveKind 'OfflineRegValue' `
                         -RemoveData @{ Hive = (Join-Path $up.Path 'NTUSER.DAT'); SubKey = $entry.SubKey; Value = $entry.Value }
                 }
@@ -1532,7 +1532,7 @@ function Invoke-ScanStartup {
             try {
                 $target = $shell.CreateShortcut($item.FullName).TargetPath
                 if ($target -and (Test-ExeMissing -ExePath $target)) {
-                    Add-Finding -Category 'Startup' -Name $item.Name -Target $target -Detail "Shortcut startup tại $dir" `
+                    Add-Finding -Category 'Startup' -Name $item.Name -Target $target -Detail "启动文件夹快捷方式，位于 $dir" `
                         -RemoveKind 'RecycleFile' -RemoveData @{ Path = $item.FullName }
                 }
             } catch {}
@@ -1549,7 +1549,7 @@ function Invoke-ScanTasks {
             if ($exec -notmatch '^[A-Za-z]:\\') { continue }
             if (Test-ExeMissing -ExePath $exec) {
                 Add-Finding -Category 'Tasks' -Name ($task.TaskPath + $task.TaskName) -Target $exec `
-                    -Detail ("State: {0}" -f $task.State) `
+                    -Detail ("状态: {0}" -f $task.State) `
                     -RemoveKind 'Task' -RemoveData @{ TaskPath = $task.TaskPath; TaskName = $task.TaskName }
             }
         }
@@ -1569,7 +1569,7 @@ function Invoke-ScanUninstall {
         if ($exe -and (Test-ExeMissing -ExePath $exe)) {
             $psPath = $app.PSPath -replace '^Microsoft\.PowerShell\.Core\\', ''
             Add-Finding -Category 'Uninstall' -Name $app.DisplayName -Target $exe `
-                -Detail 'Uninstaller đã mất - mục ma trong Add/Remove Programs' `
+                -Detail '卸载程序已丢失——“添加/删除程序”中的幽灵条目' `
                 -RemoveKind 'RegKey' -RemoveData @{ PSPath = $psPath }
         }
     }
@@ -1604,7 +1604,7 @@ function Invoke-ScanAppPaths {
     }
     foreach ($m in $merged.Values) {
         Add-Finding -Category 'AppPaths' -Name $m.Name -Target $m.Target `
-            -Detail ("App Path chết ({0} view registry)" -f $m.Paths.Count) `
+            -Detail ("失效的 App Path（{0} 个注册表视图）" -f $m.Paths.Count) `
             -RemoveKind 'RegKeyMulti' -RemoveData @{ Paths = $m.Paths.ToArray() }
     }
 }
@@ -1630,7 +1630,7 @@ function Invoke-ScanShortcuts {
                 if ($target -notmatch '^[A-Za-z]:\\') { continue }
                 if ((Test-ExeMissing -ExePath $target) -and -not (Test-Path -LiteralPath $target -PathType Container)) {
                     Add-Finding -Category 'Shortcuts' -Name $lnkFile.Name -Target $target `
-                        -Detail ("Shortcut chết tại {0}" -f $lnkFile.DirectoryName) -Severity 'Medium' `
+                        -Detail ("失效的快捷方式，位于 {0}" -f $lnkFile.DirectoryName) -Severity 'Medium' `
                         -RemoveKind 'RecycleFile' -RemoveData @{ Path = $lnkFile.FullName }
                 }
             } catch {}
@@ -1656,11 +1656,11 @@ function Invoke-ScanFirewall {
             $rule = $f | Get-NetFirewallRule -ErrorAction SilentlyContinue
             $ruleName = if ($rule) { $rule.DisplayName } else { $f.InstanceID }
             $ruleId = if ($rule) { $rule.Name } else { $f.InstanceID }
-            Add-Finding -Category 'Firewall' -Name $ruleName -Target $exe -Detail 'Rule cho chương trình đã mất' -Severity 'Info' `
+            Add-Finding -Category 'Firewall' -Name $ruleName -Target $exe -Detail '指向已丢失程序的防火墙规则' -Severity 'Info' `
                 -RemoveKind 'Firewall' -RemoveData @{ RuleName = $ruleId }
         }
     } catch {
-        Write-Warning "Không quét được firewall: $($_.Exception.Message)"
+        Write-Warning "无法扫描防火墙：$($_.Exception.Message)"
     }
 }
 
@@ -1670,8 +1670,8 @@ function Invoke-ScanDefender {
         if ([string]::IsNullOrWhiteSpace($path) -or $path -like 'N/A*') { continue }
         $expanded = [Environment]::ExpandEnvironmentVariables($path)
         if (-not (Test-Path -LiteralPath $expanded)) {
-            Add-Finding -Category 'Defender' -Name 'ExclusionPath mồ côi' -Target $path `
-                -Detail 'Exclusion trỏ đường dẫn không tồn tại - vùng mù antivirus vô nghĩa' -Severity 'Medium' `
+            Add-Finding -Category 'Defender' -Name '失效的 ExclusionPath' -Target $path `
+                -Detail '排除项指向不存在的路径——毫无意义的杀毒盲区' -Severity 'Medium' `
                 -RemoveKind 'DefenderPath' -RemoveData @{ Value = $path }
         }
     }
@@ -1679,13 +1679,13 @@ function Invoke-ScanDefender {
         if ([string]::IsNullOrWhiteSpace($proc) -or $proc -like 'N/A*') { continue }
         $expanded = [Environment]::ExpandEnvironmentVariables($proc)
         if ($expanded -match '^[A-Za-z]:\\' -and (Test-ExeMissing -ExePath $expanded)) {
-            Add-Finding -Category 'Defender' -Name 'ExclusionProcess mồ côi' -Target $proc `
-                -Detail 'Process exclusion cho exe không còn' -Severity 'Medium' `
+            Add-Finding -Category 'Defender' -Name '失效的 ExclusionProcess' -Target $proc `
+                -Detail '进程排除项对应的 exe 已不存在' -Severity 'Medium' `
                 -RemoveKind 'DefenderProcess' -RemoveData @{ Value = $proc }
         }
     }
     if (@($pref.ExclusionPath) -like 'N/A*') {
-        Write-Warning 'Defender ẩn exclusions với non-admin - chạy admin để quét đầy đủ.'
+        Write-Warning 'Defender 对非管理员隐藏排除项——请以管理员身份运行以完整扫描。'
     }
 }
 
@@ -1701,14 +1701,14 @@ function Invoke-ScanCerts {
                 if ($subject -match [regex]::Escape($pat)) { $matchedTool = $pat; break }
             }
             if ($matchedTool) {
-                Add-Finding -Category 'Certs' -Name ("Root CA của tool: {0}" -f $matchedTool) `
-                    -Target ("{0} (hết hạn {1})" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Detail ("Store: {0} | Thumbprint: {1} - nếu đã gỡ tool, xóa bằng certmgr.msc (không tự động)" -f $storePath, $cert.Thumbprint) -Severity 'Medium'
+                Add-Finding -Category 'Certs' -Name ("工具 Root CA：{0}" -f $matchedTool) `
+                    -Target ("{0}（{1} 过期）" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                    -Detail ("Store: {0} | 指纹: {1}——若已卸载该工具，请用 certmgr.msc 手动删除（不自动删除）" -f $storePath, $cert.Thumbprint) -Severity 'Medium'
             }
             elseif ($storePath -eq 'Cert:\CurrentUser\Root' -and $cert.Subject -eq $cert.Issuer -and $subject -notmatch $publicCAs) {
-                Add-Finding -Category 'Certs' -Name 'Root CA tự ký bất thường (store user)' `
-                    -Target ("{0} (hết hạn {1})" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
-                    -Detail ("Thumbprint: {0} - xác minh có chủ đích không (dev cert do dotnet/IIS tạo là bình thường)" -f $cert.Thumbprint) -Severity 'Info'
+                Add-Finding -Category 'Certs' -Name '异常自签名 Root CA（用户 store）' `
+                    -Target ("{0}（{1} 过期）" -f $subject, $cert.NotAfter.ToString('yyyy-MM-dd')) `
+                    -Detail ("指纹: {0}——请确认是否有意安装（dotnet/IIS 生成的开发证书属正常）" -f $cert.Thumbprint) -Severity 'Info'
             }
         }
     }
@@ -1728,11 +1728,11 @@ function Invoke-ScanIFEO {
                 $psPath = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$subName"
                 if ($exe -and (Test-ExeMissing -ExePath $exe)) {
                     Add-Finding -Category 'IFEO' -Name $subName -Target $debugger `
-                        -Detail 'Debugger hijack trỏ exe đã mất - tàn dư hoặc dấu vết malware cũ' `
+                        -Detail 'Debugger 劫持指向已丢失的 exe——残留文件或旧恶意软件痕迹' `
                         -RemoveKind 'RegValue' -RemoveData @{ PSPath = $psPath; Value = 'Debugger' }
                 } else {
                     Add-Finding -Category 'IFEO' -Name $subName -Target $debugger `
-                        -Detail 'Debugger đang gắn - xác minh là chủ đích (vd: vsjitdebugger)' -Severity 'Info'
+                        -Detail 'Debugger 仍在挂接——请确认是有意设置（如 vsjitdebugger）' -Severity 'Info'
                 }
             } finally { $sub.Close() }
         }
@@ -1758,7 +1758,7 @@ function Invoke-ScanNativeMsg {
             $keyPath = Join-Path $base $sub.PSChildName
             if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
                 Add-Finding -Category 'NativeMsg' -Name $sub.PSChildName -Target $manifest `
-                    -Detail "Manifest JSON đã mất - đăng ký tại $base" `
+                    -Detail "Manifest JSON 已丢失——注册于 $base" `
                     -RemoveKind 'RegKey' -RemoveData @{ PSPath = $keyPath }
                 continue
             }
@@ -1769,7 +1769,7 @@ function Invoke-ScanNativeMsg {
                     if ($exePath -notmatch '^[A-Za-z]:\\') { $exePath = Join-Path (Split-Path $manifest -Parent) $exePath }
                     if (Test-ExeMissing -ExePath $exePath) {
                         Add-Finding -Category 'NativeMsg' -Name $sub.PSChildName -Target $exePath `
-                            -Detail "Exe trong manifest đã mất - đăng ký tại $base" `
+                            -Detail "manifest 中的 exe 已丢失——注册于 $base" `
                             -RemoveKind 'RegKey' -RemoveData @{ PSPath = $keyPath }
                     }
                 }
@@ -1796,7 +1796,7 @@ function Invoke-ScanProtocols {
                     # HKCR là VIEW GỘP của HKCU+HKLM Classes - phải xóa ở hive thật,
                     # xóa qua HKCR sẽ vỡ giữa chừng ("subkey does not exist")
                     Add-Finding -Category 'Protocols' -Name "$name`://" -Target $exe `
-                        -Detail 'Protocol handler trỏ exe đã mất' `
+                        -Detail '协议 handler 指向已丢失的 exe' `
                         -RemoveKind 'ProtocolKey' -RemoveData @{ Name = $name }
                 }
             } finally { $cmdKey.Close() }
@@ -1826,7 +1826,7 @@ function Invoke-ScanVendorReg {
                 try { $subCount = $sub.SubKeyCount; $valCount = $sub.ValueCount } finally { $sub.Close() }
                 $sev = if ($subCount -eq 0 -and $valCount -eq 0) { 'Info' } else { 'Medium' }
                 Add-Finding -Category 'VendorReg' -Name $name -Target ("{0}\Software\{1}" -f $rootInfo.Label, $name) `
-                    -Detail ("Không khớp app nào đang cài ({0} subkey, {1} value)" -f $subCount, $valCount) -Severity $sev `
+                    -Detail ("不匹配任何已安装应用（{0} 个子键，{1} 个值）" -f $subCount, $valCount) -Severity $sev `
                     -RemoveKind 'RegKey' -RemoveData @{ PSPath = ("{0}:\SOFTWARE\{1}" -f $rootInfo.Label, $name) }
             }
         } finally { $root.Close() }
@@ -1862,7 +1862,7 @@ function Invoke-ScanDocker {
                 $name = [string](Get-ItemProperty -Path $key.PSPath -ErrorAction SilentlyContinue).DistributionName
                 if ($name -notmatch '^docker-desktop') { continue }
                 Add-Finding -Category 'Docker' -Name ("WSL distro: {0}" -f $name) -Target ($lxss + '\' + $key.PSChildName) `
-                    -Detail ("Đăng ký WSL distro của Docker Desktop đã gỡ - xóa key gỡ đăng ký khỏi wsl (backup .reg); nếu đang là distro mặc định, đặt lại bằng: wsl --set-default <tên>") `
+                    -Detail ("已卸载 Docker Desktop 残留的 WSL distro 注册——删除该注册表项即从 wsl 注销（先备份 .reg）；若它是默认 distro，请用以下命令重设：wsl --set-default <名称>") `
                     -Severity 'High' -RemoveKind 'RegKey' -RemoveData @{ PSPath = ($lxss + '\' + $key.PSChildName) }
             }
         }
@@ -1881,8 +1881,8 @@ function Invoke-ScanDocker {
         foreach ($dir in $dataDirs) {
             $size = Get-DirSizeMB -Path $dir
             if ($size -lt 1024) { continue }
-            Add-Finding -Category 'Docker' -Name 'Kho dữ liệu Docker (đang cài)' -Target $dir -SizeMB $size `
-                -Detail 'Docker còn cài - KHÔNG xóa tay; dọn image/cache bằng: docker system prune (thêm -a nếu muốn xóa cả image chưa dùng)' `
+            Add-Finding -Category 'Docker' -Name 'Docker 数据仓库（仍在安装）' -Target $dir -SizeMB $size `
+                -Detail 'Docker 仍安装中——请勿手动删除；用官方命令清理镜像/缓存：docker system prune（加 -a 可同时清除未使用的镜像）' `
                 -Severity 'Info'
         }
         return
@@ -1893,13 +1893,13 @@ function Invoke-ScanDocker {
         if ((Split-Path $dir -Leaf) -eq '.docker') {
             # Cấu hình + credential: đăng nhập registry (auths), cert/key TLS, context tới
             # engine từ xa - CLI chạy trong WSL/máy khác vẫn dùng được, không dám gọi "an toàn"
-            Add-Finding -Category 'Docker' -Name '.docker (cấu hình/credential)' -Target $dir -SizeMB $size `
-                -Detail 'Chứa đăng nhập registry, cert TLS, context engine từ xa - chỉ xóa nếu chắc chắn không còn dùng Docker ở bất kỳ dạng nào' `
+            Add-Finding -Category 'Docker' -Name '.docker（配置/凭据）' -Target $dir -SizeMB $size `
+                -Detail '包含 registry 登录凭据、TLS 证书、远程 engine context——仅在确定不再以任何形式使用 Docker 时才删除' `
                 -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $dir }
             continue
         }
         Add-Finding -Category 'Docker' -Name (Split-Path $dir -Leaf) -Target $dir -SizeMB $size `
-            -Detail 'Docker đã gỡ nhưng thư mục dữ liệu còn lại - tàn dư, xóa an toàn' -Severity 'High' `
+            -Detail 'Docker 已卸载但数据目录仍残留——属垃圾文件，可安全删除' -Severity 'High' `
             -RemoveKind 'RecycleDir' -RemoveData @{ Path = $dir }
     }
     # Thư mục cài đặt sót trong Program Files (exe chính đã mất nhưng folder còn)
@@ -1907,7 +1907,7 @@ function Invoke-ScanDocker {
     if (Test-Path -LiteralPath $installDir) {
         Add-Finding -Category 'Docker' -Name 'Docker (Program Files)' -Target $installDir `
             -SizeMB (Get-DirSizeMB -Path $installDir) `
-            -Detail 'Thư mục cài đặt còn sót sau khi gỡ Docker Desktop' -Severity 'High' `
+            -Detail '卸载 Docker Desktop 后残留的安装目录' -Severity 'High' `
             -RemoveKind 'RecycleDir' -RemoveData @{ Path = $installDir }
     }
 }
@@ -1938,12 +1938,12 @@ function Invoke-ScanWSL {
                 $driveRoot = $null
                 try { $driveRoot = [System.IO.Path]::GetPathRoot($base) } catch {}
                 if ($driveRoot -and -not (Test-Path -LiteralPath $driveRoot)) {
-                    Add-Finding -Category 'WSL' -Name ("Distro trên ổ không truy cập được: {0}" -f $name) -Target $base `
-                        -Detail 'Ổ đĩa chứa distro hiện không thấy (chưa cắm? BitLocker khóa?) - không kết luận gì, không xóa' `
+                    Add-Finding -Category 'WSL' -Name ("distro 所在磁盘无法访问：{0}" -f $name) -Target $base `
+                        -Detail '存放 distro 的磁盘当前不可见（未插入？BitLocker 未解锁？）——不做结论，不删除' `
                         -Severity 'Info'
                 } else {
-                    Add-Finding -Category 'WSL' -Name ("Distro mồ côi: {0}" -f $name) -Target $base `
-                        -Detail 'Đăng ký trong Lxss nhưng thư mục dữ liệu đã mất (ổ đĩa vẫn truy cập được) - distro hỏng, wsl không khởi động được nó nữa' `
+                    Add-Finding -Category 'WSL' -Name ("孤儿 distro：{0}" -f $name) -Target $base `
+                        -Detail '在 Lxss 中已注册但数据目录丢失（磁盘仍可访问）——distro 已损坏，wsl 无法再启动它' `
                         -RemoveKind 'RegKey' -RemoveData @{ PSPath = ($lxss + '\' + $key.PSChildName) }
                 }
             }
@@ -1952,8 +1952,8 @@ function Invoke-ScanWSL {
         # cho tới khi người dùng tự đặt lại (chỉ báo, không tự sửa)
         $defaultGuid = [string](Get-ItemProperty -Path $lxss -ErrorAction SilentlyContinue).DefaultDistribution
         if ($defaultGuid -and -not (Test-Path ($lxss + '\' + $defaultGuid))) {
-            Add-Finding -Category 'WSL' -Name 'DefaultDistribution trỏ distro không tồn tại' -Target ($lxss + '\DefaultDistribution') `
-                -Detail ("Con trỏ default = {0} nhưng không còn đăng ký nào như vậy - đặt lại bằng: wsl --set-default <tên distro>" -f $defaultGuid) `
+            Add-Finding -Category 'WSL' -Name 'DefaultDistribution 指向不存在的 distro' -Target ($lxss + '\DefaultDistribution') `
+                -Detail ("默认指针 = {0}，但已无此注册项——请用以下命令重设：wsl --set-default <distro 名称>" -f $defaultGuid) `
                 -Severity 'Info'
         }
     }
@@ -1987,9 +1987,9 @@ function Invoke-ScanWSL {
         if ($pkgCandidates.Count -gt 0) {
             try { $families = @((Get-AppxPackage -ErrorAction Stop).PackageFamilyName) } catch { $families = $null }
             if ($null -eq $families) {
-                Add-Finding -Category 'WSL' -Name 'Không xác định được trạng thái gói Store' `
-                    -Target ("{0} thư mục có ext4.vhdx trong Packages" -f $pkgCandidates.Count) `
-                    -Detail 'Get-AppxPackage lỗi - bỏ qua nhóm này cho an toàn; quét lại bằng Windows PowerShell 5.1 để kiểm tra đầy đủ' `
+                Add-Finding -Category 'WSL' -Name '无法确定 Store 应用包状态' `
+                    -Target ("Packages 中有 {0} 个目录含 ext4.vhdx" -f $pkgCandidates.Count) `
+                    -Detail 'Get-AppxPackage 出错——为安全起见跳过该组；请用 Windows PowerShell 5.1 重新扫描以完整检查' `
                     -Severity 'Info'
             }
         }
@@ -1998,17 +1998,17 @@ function Invoke-ScanWSL {
                 if ($null -eq $families) { continue }
                 if ($families -contains $c.Pkg) { continue }
             }
-            Add-Finding -Category 'WSL' -Name 'Dữ liệu distro không còn đăng ký' -Target $c.Remove `
+            Add-Finding -Category 'WSL' -Name '已无注册的 distro 数据' -Target $c.Remove `
                 -SizeMB (Get-DirSizeMB -Path $c.Remove) `
-                -Detail 'Có ext4.vhdx nhưng WSL không đăng ký distro nào ở đây (unregister/gỡ sót) - xem kỹ trước khi xóa' `
+                -Detail '存在 ext4.vhdx 但 WSL 未在此注册任何 distro（已注销/卸载残留）——删除前请仔细确认' `
                 -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $c.Remove }
         }
     }
     # Thư mục WSL1 legacy (%LOCALAPPDATA%\lxss - kiến trúc cũ trước Windows 1709)
     $legacy = Join-Path $env:LOCALAPPDATA 'lxss'
     if ((Test-Path -LiteralPath $legacy) -and ($registered -notcontains $legacy.TrimEnd('\').ToLowerInvariant())) {
-        Add-Finding -Category 'WSL' -Name 'Thư mục WSL1 legacy (lxss)' -Target $legacy -SizeMB (Get-DirSizeMB -Path $legacy) `
-            -Detail 'Kiến trúc WSL1 cũ (trước Windows 1709) - WSL hiện tại không dùng; xem kỹ trước khi xóa' `
+        Add-Finding -Category 'WSL' -Name 'WSL1 旧版目录（lxss）' -Target $legacy -SizeMB (Get-DirSizeMB -Path $legacy) `
+            -Detail '旧版 WSL1 架构（早于 Windows 1709）——现行 WSL 不再使用；删除前请仔细确认' `
             -Severity 'Medium' -RemoveKind 'RecycleDir' -RemoveData @{ Path = $legacy }
     }
 }
@@ -2024,13 +2024,13 @@ function Invoke-ScanDevTrash {
         @{ Name = 'Bun';            Command = 'bun';    Caches = @("$env:USERPROFILE\.bun\install\cache"); CleanCmd = 'bun pm cache rm' }
         @{ Name = 'Python / pip';   Command = 'pip';    Caches = @("$env:LOCALAPPDATA\pip\cache"); CleanCmd = 'pip cache purge' }
         @{ Name = '.NET / NuGet';   Command = 'dotnet'; Caches = @("$env:USERPROFILE\.nuget\packages", "$env:LOCALAPPDATA\NuGet"); CleanCmd = 'dotnet nuget locals all --clear' }
-        @{ Name = 'Java / Gradle';  Command = 'gradle'; Caches = @("$env:USERPROFILE\.gradle\caches", "$env:USERPROFILE\.gradle\daemon"); CleanCmd = 'gradle --stop rồi xóa .gradle\caches' }
+        @{ Name = 'Java / Gradle';  Command = 'gradle'; Caches = @("$env:USERPROFILE\.gradle\caches", "$env:USERPROFILE\.gradle\daemon"); CleanCmd = 'gradle --stop 然后删除 .gradle\caches' }
         @{ Name = 'Java / Maven';   Command = 'mvn';    Caches = @("$env:USERPROFILE\.m2\repository"); CleanCmd = 'mvn dependency:purge-local-repository' }
         @{ Name = 'Go';             Command = 'go';     Caches = @("$env:USERPROFILE\go\pkg\mod", "$env:LOCALAPPDATA\go-build"); CleanCmd = 'go clean -modcache; go clean -cache' }
         @{ Name = 'Rust / Cargo';   Command = 'cargo';  Caches = @("$env:USERPROFILE\.cargo\registry", "$env:USERPROFILE\.cargo\git"); CleanCmd = 'cargo cache -a' }
         @{ Name = 'Flutter / Dart'; Command = 'flutter';Caches = @("$env:LOCALAPPDATA\Pub\Cache"); CleanCmd = 'flutter pub cache clean' }
         @{ Name = 'PHP / Composer'; Command = 'composer';Caches = @("$env:LOCALAPPDATA\Composer"); CleanCmd = 'composer clear-cache' }
-        @{ Name = 'Playwright';     Command = 'npx';    Caches = @("$env:LOCALAPPDATA\ms-playwright"); CleanCmd = 'npx playwright uninstall --all (cẩn thận)' }
+        @{ Name = 'Playwright';     Command = 'npx';    Caches = @("$env:LOCALAPPDATA\ms-playwright"); CleanCmd = 'npx playwright uninstall --all（小心）' }
         @{ Name = 'Chocolatey';     Command = 'choco';  Caches = @("$env:TEMP\chocolatey", "$env:ProgramData\ChocolateyHttpCache"); CleanCmd = 'choco cache remove' }
         @{ Name = 'Scoop';          Command = 'scoop';  Caches = @("$env:USERPROFILE\scoop\cache"); CleanCmd = 'scoop cache rm *' }
     )
@@ -2056,7 +2056,7 @@ function Invoke-ScanDevTrash {
         } elseif ($existing.Count -gt 0) {
             foreach ($c in $existing) {
                 Add-Finding -Category 'DevTrash' -Name $tc.Name -Target $c.Path -SizeMB $c.SizeMB `
-                    -Detail 'Cache của toolchain KHÔNG còn cài - tàn dư, xóa an toàn' -Severity 'High' `
+                    -Detail '该 toolchain 已不再安装——缓存属残留文件，可安全删除' -Severity 'High' `
                     -RemoveKind 'RecycleDir' -RemoveData @{ Path = $c.Path }
             }
         }
@@ -2065,8 +2065,8 @@ function Invoke-ScanDevTrash {
     # gọi hàm này, stop ở finally SAU khi return) - in thẳng sẽ bị frame spinner
     # 80ms vẽ đè lên dòng đang in -> báo cáo garbled/lệch cột (xác suất thấp nhưng thật)
     Invoke-WithSpinnerPaused -Handle $script:activeSpinner -Body {
-        Write-StatusLine ("√ DevTrash: đã kiểm tra {0} toolchain" -f $toolchains.Count) -Color Green -Persist
-        Write-Host ("[ĐANG CÀI] {0} toolchain - dọn bằng lệnh CHÍNH CHỦ (không tự xóa):" -f $installed.Count) -ForegroundColor Cyan
+        Write-StatusLine ("√ DevTrash: 已检查 {0} 个 toolchain" -f $toolchains.Count) -Color Green -Persist
+        Write-Host ("[已安装] {0} 个 toolchain——请用官方命令清理（不自动删除）：" -f $installed.Count) -ForegroundColor Cyan
         foreach ($it in ($installed | Sort-Object SizeMB -Descending)) {
             $color = if ($it.SizeMB -gt 1024) { 'Yellow' } else { 'Gray' }
             Write-Host ("  • {0,-18} {1,8:N0} MB   → {2}" -f $it.Name, $it.SizeMB, $it.CleanCmd) -ForegroundColor $color
@@ -2185,10 +2185,10 @@ function Remove-SelectedFindings {
                         } catch { $protoErrors.Add($_.Exception.Message) }
                     }
                     if ($protoErrors.Count -gt 0) {
-                        if ($deletedAny) { throw ('đã xóa 1 hive, hive còn lại lỗi: ' + ($protoErrors -join '; ')) }
+                        if ($deletedAny) { throw ('已删除 1 个 hive，其余 hive 删除出错：' + ($protoErrors -join '; ')) }
                         throw ($protoErrors -join '; ')
                     }
-                    if (-not $deletedAny) { throw 'không tìm thấy key ở hive nào (đã bị xóa trước đó?)' }
+                    if (-not $deletedAny) { throw '未在任何 hive 中找到该注册表项（可能已被提前删除？）' }
                 }
                 'RegValue' {
                     # Value đã biến mất (bản chiếu WOW64 / đã dọn trước đó) = mục tiêu đạt được -> OK
@@ -2221,7 +2221,7 @@ function Remove-SelectedFindings {
                         try { $key.DeleteValue($od.Value, $false) } finally { $key.Close() }
                         return 'ok'
                     }
-                    if ($null -eq $offlineResult) { throw 'không nạp được hive (user vừa đăng nhập? thử lại sau)' }
+                    if ($null -eq $offlineResult) { throw '无法加载 hive（该用户刚登录？请稍后再试）' }
                 }
                 'RegKeyMulti' {
                     # Một finding đại diện cho cùng key ở nhiều view registry (64-bit + WOW6432Node):
@@ -2241,7 +2241,7 @@ function Remove-SelectedFindings {
                     & reg.exe export ("HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\" + $f.RemoveData.Name) (Join-Path $backupDir "service_$($f.RemoveData.Name).reg") /y | Out-Null
                     Stop-Service -Name $f.RemoveData.Name -Force -ErrorAction SilentlyContinue
                     & sc.exe delete $f.RemoveData.Name | Out-Null
-                    if ($LASTEXITCODE -ne 0) { throw "sc delete mã lỗi $LASTEXITCODE (cần admin?)" }
+                    if ($LASTEXITCODE -ne 0) { throw "sc delete 错误码 $LASTEXITCODE（需要管理员权限？）" }
                 }
                 'Task' {
                     $safe = ($f.RemoveData.TaskName -replace '[^\w\.-]', '_')
@@ -2252,7 +2252,7 @@ function Remove-SelectedFindings {
                         -Value ("task_$safe.xml|{0}|{1}" -f $f.RemoveData.TaskPath, $f.RemoveData.TaskName) -Encoding UTF8
                     Unregister-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -Confirm:$false -ErrorAction SilentlyContinue
                     if (Get-ScheduledTask -TaskPath $f.RemoveData.TaskPath -TaskName $f.RemoveData.TaskName -ErrorAction SilentlyContinue) {
-                        throw 'Task vẫn còn (cần admin?)'
+                        throw '计划任务仍存在（需要管理员权限？）'
                     }
                 }
                 'Firewall' {
@@ -2309,7 +2309,7 @@ function Remove-SelectedFindings {
             $root = if ($hive -eq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
             $key = $root.OpenSubKey($subKey, $true)
             try { $key.SetValue('Path', ($keep -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
-            Write-Host ("  √ [Path] {0}: xóa {1} mục" -f $scope, $pathChanges[$scope].Count) -ForegroundColor Green
+            Write-Host ("  √ [Path] {0}: 已删除 {1} 项" -f $scope, $pathChanges[$scope].Count) -ForegroundColor Green
             $log.Add("OK   [Path] $scope - removed $($pathChanges[$scope].Count) entries")
             $ok += $pathChanges[$scope].Count
         } catch {
@@ -2557,7 +2557,7 @@ function Invoke-FlowRestore {
         if ($LASTEXITCODE -eq 0) {
             Write-StatusLine ("  √ reg import: {0}" -f $regFile.Name) -Color Green -Persist; $ok++
         } else {
-            Write-StatusLine ("  × reg import: {0} (cần admin?)" -f $regFile.Name) -Color Red -Persist; $fail++
+            Write-StatusLine ("  × reg import: {0}（需要管理员权限？）" -f $regFile.Name) -Color Red -Persist; $fail++
         }
     }
     # 2. Đăng ký lại scheduled task từ manifest
@@ -2593,7 +2593,7 @@ function Invoke-FlowRestore {
     }
     Write-Host ''
     Write-Host ($L.RestoreDone -f $ok, $fail) -ForegroundColor $(if ($fail) { 'Yellow' } else { 'Green' })
-    Write-Host 'Lưu ý: thư mục/file đã vào Recycle Bin thì Restore từ Recycle Bin của Windows.' -ForegroundColor DarkGray
+    Write-Host '提示：已进入回收站的目录/文件，请从 Windows 回收站恢复。' -ForegroundColor DarkGray
 }
 
 function Invoke-FlowTemp {
@@ -3053,19 +3053,19 @@ function Test-LicKmsCrack {
         $hostOnly = $kmsName.Split(':')[0].Trim().ToLowerInvariant()
         if ($hostOnly -match '^(127\.|localhost$|::1$|0\.0\.0\.0$)') {
             $bad = $true
-            $details.Add(("Máy chủ KMS trỏ về loopback '{0}' - dấu hiệu trình giả lập KMS chạy ngay trên máy (KMSpico/vlmcsd)." -f $kmsName))
+            $details.Add(("KMS 服务器指向 loopback '{0}'——本机正在运行 KMS 模拟器的迹象（KMSpico/vlmcsd）。" -f $kmsName))
         } elseif ($knownBad -contains $hostOnly) {
             $bad = $true
-            $details.Add(("Máy chủ KMS '{0}' nằm trong danh sách máy chủ KMS công cộng lậu." -f $kmsName))
+            $details.Add(("KMS 服务器 '{0}' 位于公开盗版 KMS 服务器名单中。" -f $kmsName))
         } elseif (-not $PartOfDomain) {
             $bad = $true
-            $details.Add(("Máy KHÔNG thuộc domain công ty nhưng có cấu hình máy chủ KMS thủ công: '{0}'." -f $kmsName))
+            $details.Add(("计算机不属于公司域，却存在手动配置的 KMS 服务器：'{0}'。" -f $kmsName))
         } else {
-            $details.Add(("Máy thuộc domain - máy chủ KMS '{0}' nhiều khả năng là KMS nội bộ hợp lệ." -f $kmsName))
+            $details.Add(("计算机属于域——KMS 服务器 '{0}' 很可能是合法的内部 KMS。" -f $kmsName))
         }
     }
     if ($keyPaths.Count -gt 0 -and $details.Count -eq 0) {
-        $details.Add('Không có máy chủ KMS nào được cấu hình trong registry.')
+        $details.Add('注册表中未配置任何 KMS 服务器。')
     }
     return New-LicResult -Bad $bad -Details $details
 }
@@ -3087,7 +3087,7 @@ function Test-LicMasHistory {
         if ($hits.Count -gt 0) {
             $bad = $true
             $owner = Split-Path (($hf -split '\\AppData\\')[0]) -Leaf
-            $details.Add(("{0} lệnh nghi vấn trong lịch sử PowerShell của user '{1}':" -f $hits.Count, $owner))
+            $details.Add(("用户 '{1}' 的 PowerShell 历史中有 {0} 条可疑命令：" -f $hits.Count, $owner))
             foreach ($h in ($hits | Select-Object -First 3)) {
                 $details.Add(('  > ' + (Limit-LicText $h.Line)))
             }
@@ -3100,11 +3100,11 @@ function Test-LicMasHistory {
             if ($p.Name -in 'MRUList', 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider') { continue }
             if ([string]$p.Value -match $pattern) {
                 $bad = $true
-                $details.Add(('Lệnh nghi vấn trong hộp thoại Run (Win+R): ' + (Limit-LicText ([string]$p.Value))))
+                $details.Add(('“运行”对话框（Win+R）中的可疑命令：' + (Limit-LicText ([string]$p.Value))))
             }
         }
     }
-    if (-not $bad) { $details.Add(("Đã quét {0} tệp lịch sử PowerShell + hộp thoại Run - không thấy lệnh kích hoạt lậu." -f $scanned)) }
+    if (-not $bad) { $details.Add(("已扫描 {0} 个 PowerShell 历史文件 + 运行对话框——未发现盗版激活命令。" -f $scanned)) }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -3115,7 +3115,7 @@ function Test-LicKms38 {
     $bad = $false
     $kmsProducts = @($Products | Where-Object { $_.LicenseStatus -eq 1 -and [string]$_.Description -match 'KMSCLIENT' })
     if ($kmsProducts.Count -eq 0) {
-        $details.Add('Không có giấy phép nào kích hoạt qua kênh KMS - cấu trúc thời hạn đồng nhất, hợp lệ.')
+        $details.Add('没有许可证通过 KMS 渠道激活——期限结构一致，属正常。')
         return New-LicResult -Bad $false -Details $details
     }
     foreach ($p in $kmsProducts) {
@@ -3124,12 +3124,12 @@ function Test-LicKms38 {
             # KMS hợp lệ tối đa 180 ngày (259.200 phút); trên 210 ngày là bất thường
             $expiry = (Get-Date).AddMinutes($minutes)
             $bad = $true
-            $details.Add(("'{0}': hạn KMS còn tới {1:yyyy-MM-dd} (~{2:N0} ngày) - vượt xa mức 180 ngày chuẩn, dấu hiệu KMS38." -f $p.Name, $expiry, ($minutes / 1440)))
+            $details.Add(("'{0}'：KMS 有效期至 {1:yyyy-MM-dd}（约 {2:N0} 天）——远超标准 180 天，属 KMS38 迹象。" -f $p.Name, $expiry, ($minutes / 1440)))
         } elseif ($minutes -le 0) {
             $bad = $true
-            $details.Add(("'{0}': kích hoạt VĨNH VIỄN trên kênh KMS - không thể xảy ra với KMS hợp lệ (dấu hiệu TSforge/ZeroCID)." -f $p.Name))
+            $details.Add(("'{0}'：在 KMS 渠道上「永久激活」——合法 KMS 不可能出现（TSforge/ZeroCID 迹象）。" -f $p.Name))
         } else {
-            $details.Add(("'{0}': hạn KMS còn {1:N0} ngày - trong ngưỡng gia hạn 180 ngày bình thường." -f $p.Name, ($minutes / 1440)))
+            $details.Add(("'{0}'：KMS 有效期还剩 {1:N0} 天——处于正常 180 天续期范围内。" -f $p.Name, ($minutes / 1440)))
         }
     }
     return New-LicResult -Bad $bad -Details $details
@@ -3142,7 +3142,7 @@ function Test-LicChannelBios {
     $bad = $false
     $os = $Products | Where-Object { $_.LicenseStatus -eq 1 -and [string]$_.Name -match '^Windows' } | Select-Object -First 1
     if ($null -eq $os) {
-        $details.Add('Không xác định được giấy phép Windows đang hoạt động (máy chưa kích hoạt hoặc không đọc được WMI).')
+        $details.Add('无法确定当前生效的 Windows 许可证（未激活或 WMI 读取失败）。')
         return New-LicResult -Bad $false -Details $details
     }
     $channel = ''
@@ -3157,15 +3157,15 @@ function Test-LicChannelBios {
     $hasBiosKey = -not [string]::IsNullOrWhiteSpace($biosKey)
     if ($hasBiosKey -and $channel -match '(?i)volume') {
         $bad = $true
-        $details.Add(("BIOS có sẵn key OEM ({0}) nhưng Windows lại kích hoạt kênh '{1}' - kênh cấp phép KHÔNG khớp nguồn gốc máy." -f $(if ($biosDesc) { $biosDesc } else { 'OA3' }), $channel))
+        $details.Add(("BIOS 内置 OEM 密钥（{0}），但 Windows 以 '{1}' 渠道激活——许可渠道与机器来源不符。" -f $(if ($biosDesc) { $biosDesc } else { 'OA3' }), $channel))
     } elseif ($channel -match '(?i)volume' -and -not $PartOfDomain) {
         $bad = $true
-        $details.Add(("Kênh cấp phép '{0}' (dành cho doanh nghiệp) trên máy KHÔNG thuộc domain - logic bản quyền không hợp lệ." -f $channel))
+        $details.Add(("许可渠道 '{0}'（企业渠道）出现在不属于域的计算机上——许可逻辑不成立。" -f $channel))
     } else {
         if ($hasBiosKey) {
-            $details.Add(("Kênh cấp phép '{0}' khớp với key OEM nhúng trong BIOS ({1})." -f $channel, $(if ($biosDesc) { $biosDesc } else { 'OA3' })))
+            $details.Add(("许可渠道 '{0}' 与 BIOS 内嵌的 OEM 密钥（{1}）相符。" -f $channel, $(if ($biosDesc) { $biosDesc } else { 'OA3' })))
         } else {
-            $details.Add(("Kênh cấp phép '{0}'; BIOS không nhúng key OEM - tổ hợp bình thường (key Retail/MAK nhập tay)." -f $channel))
+            $details.Add(("许可渠道 '{0}'；BIOS 无内嵌 OEM 密钥——属正常组合（手动输入的 Retail/MAK 密钥）。" -f $channel))
         }
     }
     return New-LicResult -Bad $bad -Details $details
@@ -3181,7 +3181,7 @@ function Test-LicPirateFolders {
         foreach ($dir in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
             if ($dir.Name -match $namePattern) {
                 $bad = $true
-                $details.Add(('Thư mục nghi vấn: ' + $dir.FullName))
+                $details.Add(('可疑目录：' + $dir.FullName))
             }
         }
     }
@@ -3196,10 +3196,10 @@ function Test-LicPirateFolders {
     foreach ($f in $knownFiles) {
         if (Test-Path -LiteralPath $f) {
             $bad = $true
-            $details.Add(('Tệp/thư mục tàn dư của tool kích hoạt lậu: ' + $f))
+            $details.Add(('盗版激活工具的残留文件/目录：' + $f))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy thư mục hay tệp nào liên quan tới KMSpico / KMSAuto / KMS Online.') }
+    if (-not $bad) { $details.Add('未发现与 KMSpico / KMSAuto / KMS Online 相关的目录或文件。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -3222,10 +3222,10 @@ function Test-LicRogueTasks {
         }
         if ($hit) {
             $bad = $true
-            $details.Add(("Tác vụ gia hạn lậu: '{0}' ({1})." -f $fullName, $hit))
+            $details.Add(("盗版续期任务：'{0}'（{1}）。" -f $fullName, $hit))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy tác vụ gia hạn kích hoạt lậu nào trong Task Scheduler.') }
+    if (-not $bad) { $details.Add('任务计划程序中未发现盗版激活续期任务。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -3239,7 +3239,7 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $actPath -ErrorAction SilentlyContinue
         if ($props -and $props.PSObject.Properties['NoGenTicket'] -and $props.NoGenTicket -eq 1) {
             $bad = $true
-            $details.Add(("Khóa 'NoGenTicket = 1' tại {0} - chặn hệ thống tạo/gửi ticket kiểm tra bản quyền chính hãng." -f $actPath))
+            $details.Add(("{0} 处存在 'NoGenTicket = 1' 键——阻止系统生成/发送正版验证 ticket。" -f $actPath))
         }
     }
     foreach ($svcName in 'sppsvc', 'ClipSVC') {
@@ -3247,7 +3247,7 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $svcKey -ErrorAction SilentlyContinue
         if ($props -and $props.Start -eq 4) {
             $bad = $true
-            $details.Add(("Dịch vụ cấp phép '{0}' bị VÔ HIỆU HÓA (Start = 4) - hệ thống không thể tự kiểm tra bản quyền." -f $svcName))
+            $details.Add(("许可服务 '{0}' 被禁用（Start = 4）——系统无法自行验证许可证。" -f $svcName))
         }
     }
     foreach ($exe in 'sppsvc.exe', 'SppExtComObj.exe', 'slui.exe') {
@@ -3255,10 +3255,10 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $ifeo -ErrorAction SilentlyContinue
         if ($props -and $props.PSObject.Properties['Debugger']) {
             $bad = $true
-            $details.Add(("IFEO chiếm quyền thực thi '{0}' bằng Debugger = '{1}' - tiến trình cấp phép bị đánh tráo." -f $exe, $props.Debugger))
+            $details.Add(("IFEO 以 Debugger = '{1}' 劫持 '{0}' 的执行——许可进程被偷换。" -f $exe, $props.Debugger))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy khóa registry nào chặn kiểm tra bản quyền (NoGenTicket, dịch vụ sppsvc/ClipSVC, IFEO đều bình thường).') }
+    if (-not $bad) { $details.Add('未发现阻止许可证验证的注册表项（NoGenTicket、sppsvc/ClipSVC 服务、IFEO 均正常）。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -3275,7 +3275,7 @@ function Test-LicUnsafeServers {
             if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
             if ($trimmed -match $msPattern) {
                 $bad = $true
-                $details.Add(('Tệp hosts chặn/chuyển hướng máy chủ kích hoạt Microsoft: ' + (Limit-LicText $trimmed)))
+                $details.Add(('hosts 文件存在阻止/重定向 Microsoft 激活服务器的条目：' + (Limit-LicText $trimmed)))
             }
         }
     }
@@ -3285,12 +3285,12 @@ function Test-LicUnsafeServers {
         $remote = [string]$c.RemoteAddress
         $bad = $true
         if ($remote -match '^(127\.|::1$)') {
-            $details.Add(("Kết nối cổng KMS 1688 tới chính máy này ({0}) - trình giả lập KMS đang chạy." -f $remote))
+            $details.Add(("本机 ({0}) 存在 KMS 1688 端口连接——KMS 模拟器正在运行。" -f $remote))
         } else {
-            $details.Add(("Đang có kết nối tới máy chủ KMS bên ngoài {0}:1688 (trạng thái {1})." -f $remote, $c.State))
+            $details.Add(("当前连接着外部 KMS 服务器 {0}:1688（状态 {1}）。" -f $remote, $c.State))
         }
     }
-    if (-not $bad) { $details.Add('Tệp hosts sạch và không có kết nối nào tới cổng KMS 1688.') }
+    if (-not $bad) { $details.Add('hosts 文件干净，且无任何指向 KMS 1688 端口的连接。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -3518,8 +3518,8 @@ function Invoke-SelfUpdate {
         # Kiểm tra file tải về: phải parse được và đúng là WinTrash
         $errs = $null
         [void][System.Management.Automation.Language.Parser]::ParseFile($tmp, [ref]$null, [ref]$errs)
-        if ($errs.Count -gt 0) { throw 'file tải về bị lỗi cú pháp' }
-        if ((Get-Content -LiteralPath $tmp -Raw) -notmatch 'WinTrashVersion') { throw 'file tải về không hợp lệ' }
+        if ($errs.Count -gt 0) { throw '下载的文件存在语法错误' }
+        if ((Get-Content -LiteralPath $tmp -Raw) -notmatch 'WinTrashVersion') { throw '下载的文件无效' }
         # Backup bản hiện tại rồi thay thế
         Copy-Item -LiteralPath $PSCommandPath -Destination ($PSCommandPath + '.bak') -Force
         Copy-Item -LiteralPath $tmp -Destination $PSCommandPath -Force
@@ -3609,7 +3609,7 @@ if ($Action) {
 if (-not (Test-Interactive)) {
     $script:Language = if ($Language) { $Language } else { 'vi' }
     Show-Banner -Tagline $tagline
-    Write-Host 'Console không tương tác. Dùng: .\WinTrash.ps1 -Language vi -Role User -Action scan|clean|temp|restore|downloads|schedule|ram|license'
+    Write-Host 'Console 非交互模式。用法: .\WinTrash.ps1 -Language vi -Role User -Action scan|clean|temp|restore|downloads|schedule|ram|license'
     return
 }
 

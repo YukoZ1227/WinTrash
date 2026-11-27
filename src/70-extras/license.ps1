@@ -44,19 +44,19 @@ function Test-LicKmsCrack {
         $hostOnly = $kmsName.Split(':')[0].Trim().ToLowerInvariant()
         if ($hostOnly -match '^(127\.|localhost$|::1$|0\.0\.0\.0$)') {
             $bad = $true
-            $details.Add(("Máy chủ KMS trỏ về loopback '{0}' - dấu hiệu trình giả lập KMS chạy ngay trên máy (KMSpico/vlmcsd)." -f $kmsName))
+            $details.Add(("KMS 服务器指向 loopback '{0}'——本机正在运行 KMS 模拟器的迹象（KMSpico/vlmcsd）。" -f $kmsName))
         } elseif ($knownBad -contains $hostOnly) {
             $bad = $true
-            $details.Add(("Máy chủ KMS '{0}' nằm trong danh sách máy chủ KMS công cộng lậu." -f $kmsName))
+            $details.Add(("KMS 服务器 '{0}' 位于公开盗版 KMS 服务器名单中。" -f $kmsName))
         } elseif (-not $PartOfDomain) {
             $bad = $true
-            $details.Add(("Máy KHÔNG thuộc domain công ty nhưng có cấu hình máy chủ KMS thủ công: '{0}'." -f $kmsName))
+            $details.Add(("计算机不属于公司域，却存在手动配置的 KMS 服务器：'{0}'。" -f $kmsName))
         } else {
-            $details.Add(("Máy thuộc domain - máy chủ KMS '{0}' nhiều khả năng là KMS nội bộ hợp lệ." -f $kmsName))
+            $details.Add(("计算机属于域——KMS 服务器 '{0}' 很可能是合法的内部 KMS。" -f $kmsName))
         }
     }
     if ($keyPaths.Count -gt 0 -and $details.Count -eq 0) {
-        $details.Add('Không có máy chủ KMS nào được cấu hình trong registry.')
+        $details.Add('注册表中未配置任何 KMS 服务器。')
     }
     return New-LicResult -Bad $bad -Details $details
 }
@@ -78,7 +78,7 @@ function Test-LicMasHistory {
         if ($hits.Count -gt 0) {
             $bad = $true
             $owner = Split-Path (($hf -split '\\AppData\\')[0]) -Leaf
-            $details.Add(("{0} lệnh nghi vấn trong lịch sử PowerShell của user '{1}':" -f $hits.Count, $owner))
+            $details.Add(("用户 '{1}' 的 PowerShell 历史中有 {0} 条可疑命令：" -f $hits.Count, $owner))
             foreach ($h in ($hits | Select-Object -First 3)) {
                 $details.Add(('  > ' + (Limit-LicText $h.Line)))
             }
@@ -91,11 +91,11 @@ function Test-LicMasHistory {
             if ($p.Name -in 'MRUList', 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider') { continue }
             if ([string]$p.Value -match $pattern) {
                 $bad = $true
-                $details.Add(('Lệnh nghi vấn trong hộp thoại Run (Win+R): ' + (Limit-LicText ([string]$p.Value))))
+                $details.Add(('“运行”对话框（Win+R）中的可疑命令：' + (Limit-LicText ([string]$p.Value))))
             }
         }
     }
-    if (-not $bad) { $details.Add(("Đã quét {0} tệp lịch sử PowerShell + hộp thoại Run - không thấy lệnh kích hoạt lậu." -f $scanned)) }
+    if (-not $bad) { $details.Add(("已扫描 {0} 个 PowerShell 历史文件 + 运行对话框——未发现盗版激活命令。" -f $scanned)) }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -106,7 +106,7 @@ function Test-LicKms38 {
     $bad = $false
     $kmsProducts = @($Products | Where-Object { $_.LicenseStatus -eq 1 -and [string]$_.Description -match 'KMSCLIENT' })
     if ($kmsProducts.Count -eq 0) {
-        $details.Add('Không có giấy phép nào kích hoạt qua kênh KMS - cấu trúc thời hạn đồng nhất, hợp lệ.')
+        $details.Add('没有许可证通过 KMS 渠道激活——期限结构一致，属正常。')
         return New-LicResult -Bad $false -Details $details
     }
     foreach ($p in $kmsProducts) {
@@ -115,12 +115,12 @@ function Test-LicKms38 {
             # KMS hợp lệ tối đa 180 ngày (259.200 phút); trên 210 ngày là bất thường
             $expiry = (Get-Date).AddMinutes($minutes)
             $bad = $true
-            $details.Add(("'{0}': hạn KMS còn tới {1:yyyy-MM-dd} (~{2:N0} ngày) - vượt xa mức 180 ngày chuẩn, dấu hiệu KMS38." -f $p.Name, $expiry, ($minutes / 1440)))
+            $details.Add(("'{0}'：KMS 有效期至 {1:yyyy-MM-dd}（约 {2:N0} 天）——远超标准 180 天，属 KMS38 迹象。" -f $p.Name, $expiry, ($minutes / 1440)))
         } elseif ($minutes -le 0) {
             $bad = $true
-            $details.Add(("'{0}': kích hoạt VĨNH VIỄN trên kênh KMS - không thể xảy ra với KMS hợp lệ (dấu hiệu TSforge/ZeroCID)." -f $p.Name))
+            $details.Add(("'{0}'：在 KMS 渠道上「永久激活」——合法 KMS 不可能出现（TSforge/ZeroCID 迹象）。" -f $p.Name))
         } else {
-            $details.Add(("'{0}': hạn KMS còn {1:N0} ngày - trong ngưỡng gia hạn 180 ngày bình thường." -f $p.Name, ($minutes / 1440)))
+            $details.Add(("'{0}'：KMS 有效期还剩 {1:N0} 天——处于正常 180 天续期范围内。" -f $p.Name, ($minutes / 1440)))
         }
     }
     return New-LicResult -Bad $bad -Details $details
@@ -133,7 +133,7 @@ function Test-LicChannelBios {
     $bad = $false
     $os = $Products | Where-Object { $_.LicenseStatus -eq 1 -and [string]$_.Name -match '^Windows' } | Select-Object -First 1
     if ($null -eq $os) {
-        $details.Add('Không xác định được giấy phép Windows đang hoạt động (máy chưa kích hoạt hoặc không đọc được WMI).')
+        $details.Add('无法确定当前生效的 Windows 许可证（未激活或 WMI 读取失败）。')
         return New-LicResult -Bad $false -Details $details
     }
     $channel = ''
@@ -148,15 +148,15 @@ function Test-LicChannelBios {
     $hasBiosKey = -not [string]::IsNullOrWhiteSpace($biosKey)
     if ($hasBiosKey -and $channel -match '(?i)volume') {
         $bad = $true
-        $details.Add(("BIOS có sẵn key OEM ({0}) nhưng Windows lại kích hoạt kênh '{1}' - kênh cấp phép KHÔNG khớp nguồn gốc máy." -f $(if ($biosDesc) { $biosDesc } else { 'OA3' }), $channel))
+        $details.Add(("BIOS 内置 OEM 密钥（{0}），但 Windows 以 '{1}' 渠道激活——许可渠道与机器来源不符。" -f $(if ($biosDesc) { $biosDesc } else { 'OA3' }), $channel))
     } elseif ($channel -match '(?i)volume' -and -not $PartOfDomain) {
         $bad = $true
-        $details.Add(("Kênh cấp phép '{0}' (dành cho doanh nghiệp) trên máy KHÔNG thuộc domain - logic bản quyền không hợp lệ." -f $channel))
+        $details.Add(("许可渠道 '{0}'（企业渠道）出现在不属于域的计算机上——许可逻辑不成立。" -f $channel))
     } else {
         if ($hasBiosKey) {
-            $details.Add(("Kênh cấp phép '{0}' khớp với key OEM nhúng trong BIOS ({1})." -f $channel, $(if ($biosDesc) { $biosDesc } else { 'OA3' })))
+            $details.Add(("许可渠道 '{0}' 与 BIOS 内嵌的 OEM 密钥（{1}）相符。" -f $channel, $(if ($biosDesc) { $biosDesc } else { 'OA3' })))
         } else {
-            $details.Add(("Kênh cấp phép '{0}'; BIOS không nhúng key OEM - tổ hợp bình thường (key Retail/MAK nhập tay)." -f $channel))
+            $details.Add(("许可渠道 '{0}'；BIOS 无内嵌 OEM 密钥——属正常组合（手动输入的 Retail/MAK 密钥）。" -f $channel))
         }
     }
     return New-LicResult -Bad $bad -Details $details
@@ -172,7 +172,7 @@ function Test-LicPirateFolders {
         foreach ($dir in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
             if ($dir.Name -match $namePattern) {
                 $bad = $true
-                $details.Add(('Thư mục nghi vấn: ' + $dir.FullName))
+                $details.Add(('可疑目录：' + $dir.FullName))
             }
         }
     }
@@ -187,10 +187,10 @@ function Test-LicPirateFolders {
     foreach ($f in $knownFiles) {
         if (Test-Path -LiteralPath $f) {
             $bad = $true
-            $details.Add(('Tệp/thư mục tàn dư của tool kích hoạt lậu: ' + $f))
+            $details.Add(('盗版激活工具的残留文件/目录：' + $f))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy thư mục hay tệp nào liên quan tới KMSpico / KMSAuto / KMS Online.') }
+    if (-not $bad) { $details.Add('未发现与 KMSpico / KMSAuto / KMS Online 相关的目录或文件。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -213,10 +213,10 @@ function Test-LicRogueTasks {
         }
         if ($hit) {
             $bad = $true
-            $details.Add(("Tác vụ gia hạn lậu: '{0}' ({1})." -f $fullName, $hit))
+            $details.Add(("盗版续期任务：'{0}'（{1}）。" -f $fullName, $hit))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy tác vụ gia hạn kích hoạt lậu nào trong Task Scheduler.') }
+    if (-not $bad) { $details.Add('任务计划程序中未发现盗版激活续期任务。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -230,7 +230,7 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $actPath -ErrorAction SilentlyContinue
         if ($props -and $props.PSObject.Properties['NoGenTicket'] -and $props.NoGenTicket -eq 1) {
             $bad = $true
-            $details.Add(("Khóa 'NoGenTicket = 1' tại {0} - chặn hệ thống tạo/gửi ticket kiểm tra bản quyền chính hãng." -f $actPath))
+            $details.Add(("{0} 处存在 'NoGenTicket = 1' 键——阻止系统生成/发送正版验证 ticket。" -f $actPath))
         }
     }
     foreach ($svcName in 'sppsvc', 'ClipSVC') {
@@ -238,7 +238,7 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $svcKey -ErrorAction SilentlyContinue
         if ($props -and $props.Start -eq 4) {
             $bad = $true
-            $details.Add(("Dịch vụ cấp phép '{0}' bị VÔ HIỆU HÓA (Start = 4) - hệ thống không thể tự kiểm tra bản quyền." -f $svcName))
+            $details.Add(("许可服务 '{0}' 被禁用（Start = 4）——系统无法自行验证许可证。" -f $svcName))
         }
     }
     foreach ($exe in 'sppsvc.exe', 'SppExtComObj.exe', 'slui.exe') {
@@ -246,10 +246,10 @@ function Test-LicRegistryTamper {
         $props = Get-ItemProperty -LiteralPath $ifeo -ErrorAction SilentlyContinue
         if ($props -and $props.PSObject.Properties['Debugger']) {
             $bad = $true
-            $details.Add(("IFEO chiếm quyền thực thi '{0}' bằng Debugger = '{1}' - tiến trình cấp phép bị đánh tráo." -f $exe, $props.Debugger))
+            $details.Add(("IFEO 以 Debugger = '{1}' 劫持 '{0}' 的执行——许可进程被偷换。" -f $exe, $props.Debugger))
         }
     }
-    if (-not $bad) { $details.Add('Không thấy khóa registry nào chặn kiểm tra bản quyền (NoGenTicket, dịch vụ sppsvc/ClipSVC, IFEO đều bình thường).') }
+    if (-not $bad) { $details.Add('未发现阻止许可证验证的注册表项（NoGenTicket、sppsvc/ClipSVC 服务、IFEO 均正常）。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
@@ -266,7 +266,7 @@ function Test-LicUnsafeServers {
             if (-not $trimmed -or $trimmed.StartsWith('#')) { continue }
             if ($trimmed -match $msPattern) {
                 $bad = $true
-                $details.Add(('Tệp hosts chặn/chuyển hướng máy chủ kích hoạt Microsoft: ' + (Limit-LicText $trimmed)))
+                $details.Add(('hosts 文件存在阻止/重定向 Microsoft 激活服务器的条目：' + (Limit-LicText $trimmed)))
             }
         }
     }
@@ -276,12 +276,12 @@ function Test-LicUnsafeServers {
         $remote = [string]$c.RemoteAddress
         $bad = $true
         if ($remote -match '^(127\.|::1$)') {
-            $details.Add(("Kết nối cổng KMS 1688 tới chính máy này ({0}) - trình giả lập KMS đang chạy." -f $remote))
+            $details.Add(("本机 ({0}) 存在 KMS 1688 端口连接——KMS 模拟器正在运行。" -f $remote))
         } else {
-            $details.Add(("Đang có kết nối tới máy chủ KMS bên ngoài {0}:1688 (trạng thái {1})." -f $remote, $c.State))
+            $details.Add(("当前连接着外部 KMS 服务器 {0}:1688（状态 {1}）。" -f $remote, $c.State))
         }
     }
-    if (-not $bad) { $details.Add('Tệp hosts sạch và không có kết nối nào tới cổng KMS 1688.') }
+    if (-not $bad) { $details.Add('hosts 文件干净，且无任何指向 KMS 1688 端口的连接。') }
     return New-LicResult -Bad $bad -Details $details
 }
 
