@@ -3,7 +3,10 @@ function Invoke-ScanIFEO {
     if ($null -eq $base) { return }
     try {
         foreach ($subName in $base.GetSubKeyNames()) {
-            $sub = $base.OpenSubKey($subName)
+            # [WinTrash-CN] 无权限子键（系统/安全软件的自保护项）会让 OpenSubKey 抛
+            # "Requested registry access is not allowed"，非管理员全盘扫描时刷红色报错 -> 跳过
+            $sub = $null
+            try { $sub = $base.OpenSubKey($subName) } catch { continue }
             if ($null -eq $sub) { continue }
             try {
                 $debugger = [string]$sub.GetValue('Debugger')

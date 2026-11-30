@@ -15,7 +15,9 @@ function Invoke-ScanVendorReg {
             foreach ($name in $root.GetSubKeyNames()) {
                 if ($skipKeys -contains $name) { continue }
                 if (Test-NameMatchesInstalledApp -Name $name) { continue }
-                $sub = $root.OpenSubKey($name)
+                # [WinTrash-CN] 无权限厂商键（安全软件自保护）抛异常 -> 跳过，避免红色报错
+                $sub = $null
+                try { $sub = $root.OpenSubKey($name) } catch { continue }
                 if ($null -eq $sub) { continue }
                 try { $subCount = $sub.SubKeyCount; $valCount = $sub.ValueCount } finally { $sub.Close() }
                 $sev = if ($subCount -eq 0 -and $valCount -eq 0) { 'Info' } else { 'Medium' }

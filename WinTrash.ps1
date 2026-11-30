@@ -1749,7 +1749,10 @@ function Invoke-ScanIFEO {
     if ($null -eq $base) { return }
     try {
         foreach ($subName in $base.GetSubKeyNames()) {
-            $sub = $base.OpenSubKey($subName)
+            # [WinTrash-CN] 无权限子键（系统/安全软件的自保护项）会让 OpenSubKey 抛
+            # "Requested registry access is not allowed"，非管理员全盘扫描时刷红色报错 -> 跳过
+            $sub = $null
+            try { $sub = $base.OpenSubKey($subName) } catch { continue }
             if ($null -eq $sub) { continue }
             try {
                 $debugger = [string]$sub.GetValue('Debugger')
@@ -1812,11 +1815,14 @@ function Invoke-ScanProtocols {
     $classesRoot = [Microsoft.Win32.Registry]::ClassesRoot
     foreach ($name in $classesRoot.GetSubKeyNames()) {
         if ($name.StartsWith('.')) { continue }
-        $key = $classesRoot.OpenSubKey($name)
+        # [WinTrash-CN] 无权限的协议注册项（安全软件/系统自保护）会让 OpenSubKey 抛异常 -> 跳过
+        $key = $null
+        try { $key = $classesRoot.OpenSubKey($name) } catch { continue }
         if ($null -eq $key) { continue }
         try {
             if ($null -eq $key.GetValue('URL Protocol', $null)) { continue }
-            $cmdKey = $key.OpenSubKey('shell\open\command')
+            $cmdKey = $null
+            try { $cmdKey = $key.OpenSubKey('shell\open\command') } catch { $cmdKey = $null }
             if ($null -eq $cmdKey) { continue }
             try {
                 $command = [string]$cmdKey.GetValue('')
@@ -1851,7 +1857,9 @@ function Invoke-ScanVendorReg {
             foreach ($name in $root.GetSubKeyNames()) {
                 if ($skipKeys -contains $name) { continue }
                 if (Test-NameMatchesInstalledApp -Name $name) { continue }
-                $sub = $root.OpenSubKey($name)
+                # [WinTrash-CN] 无权限厂商键（安全软件自保护）抛异常 -> 跳过，避免红色报错
+                $sub = $null
+                try { $sub = $root.OpenSubKey($name) } catch { continue }
                 if ($null -eq $sub) { continue }
                 try { $subCount = $sub.SubKeyCount; $valCount = $sub.ValueCount } finally { $sub.Close() }
                 $sev = if ($subCount -eq 0 -and $valCount -eq 0) { 'Info' } else { 'Medium' }
