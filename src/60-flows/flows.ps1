@@ -80,6 +80,11 @@ function Export-HtmlReport {
 
 function Invoke-FlowScan {
     param([hashtable]$L)
+    # [WinTrash-CN] 非管理员时先说明：部分位置会跳过/无法访问，报错属正常
+    if (-not (Test-IsAdmin) -and $L.ScanNonAdminHint) {
+        Write-Host ''
+        Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+    }
     Request-MultiUserScan -L $L
     Invoke-AllScans -L $L
     Show-ScanSummary -L $L
@@ -89,6 +94,11 @@ function Invoke-FlowScan {
     Write-Host ''
     Write-Host ($L.ReportSaved -f $html) -ForegroundColor Green
     if ($script:Language -ne 'vi') { Write-Host $L.NoteVi -ForegroundColor DarkGray }
+    # [WinTrash-CN] 扫描结束再提醒一次（此时用户已看到实际有多少项被跳过）
+    if (-not (Test-IsAdmin)) {
+        Write-Host ''
+        Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+    }
 }
 
 function Invoke-FlowClean {
@@ -98,6 +108,10 @@ function Invoke-FlowClean {
         $spinnerHandle = Start-ScanSpinner -Text 'DevTrash...'
         try { Invoke-ScanDevTrash } finally { Stop-ScanSpinner -Handle $spinnerHandle }
     } else {
+        if (-not (Test-IsAdmin) -and $L.ScanNonAdminHint) {
+            Write-Host ''
+            Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+        }
         Request-MultiUserScan -L $L
         Invoke-AllScans -L $L
         Show-ScanSummary -L $L

@@ -3,7 +3,7 @@
 # Chế độ test (Pester): dot-source script để lấy các hàm, không chạy main
 if ($env:WINTRASH_TEST -eq '1') { return }
 
-$tagline = 'WinTrash Toolkit — Windows leftovers scanner & cleaner | MIT License'
+$tagline = 'WinTrash-CN — Windows 残留清理工具 / leftovers scanner & cleaner | MIT License'
 
 function Invoke-OneAction {
     param([hashtable]$L, [string]$Key)
@@ -25,7 +25,7 @@ function Invoke-OneAction {
 
 # ---- Chế độ chạy thẳng (-Action): không wizard, không Clear-Host ----
 if ($Action) {
-    if (-not $Language) { $Language = 'vi' }
+    if (-not $Language) { $Language = 'zh' }   # [WinTrash-CN] 默认中文
     if (-not $Role) { $Role = 'User' }
     $script:Language = $Language
     $L = $i18n[$Language]
@@ -61,12 +61,13 @@ while ($true) {
     if (-not $langChoice) {
         Show-WizardScreen
         Write-Host $i18n.vi.ChooseLang -ForegroundColor Cyan
-        Write-Host '  1. Tiếng Việt'
+        # [WinTrash-CN] 中文优先（面向国内用户）
+        Write-Host '  1. 中文' -ForegroundColor White
         Write-Host '  2. English'
-        Write-Host '  3. 中文'
+        Write-Host '  3. Tiếng Việt'
         Write-Host '  4. Русский'
         $choice = Read-Host '>'
-        $langChoice = switch ($choice) { '1' { 'vi' } '2' { 'en' } '3' { 'zh' } '4' { 'ru' } default { $null } }
+        $langChoice = switch ($choice) { '1' { 'zh' } '2' { 'en' } '3' { 'vi' } '4' { 'ru' } default { $null } }
         if (-not $langChoice) { continue }   # gõ sai -> hỏi lại
     }
     $script:Language = $langChoice

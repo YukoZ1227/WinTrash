@@ -11,7 +11,8 @@ function Invoke-ScanEnvVars {
                 $value = [string]$key.GetValue($name)
                 if ($value -notmatch '^[A-Za-z]:\\' -or $value.Contains(';')) { continue }
                 $expanded = [Environment]::ExpandEnvironmentVariables($value)
-                if (-not (Test-Path -LiteralPath $expanded)) {
+                $chk = Test-PathSafe -Path $expanded
+                if (-not $chk.Exists -and -not $chk.Denied) {
                     Add-Finding -Category 'EnvVars' -Name "$($loc.Scope): $name" -Target $value -Detail '环境变量指向不存在的路径' `
                         -RemoveKind 'RegValue' -RemoveData @{ PSPath = ("{0}:\{1}" -f $loc.Hive, $loc.SubKey); Value = $name }
                 }

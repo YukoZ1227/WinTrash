@@ -20,7 +20,10 @@ function Invoke-ScanPath {
             if ($seen.ContainsKey($norm)) {
                 Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "与条目 #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
             } else { $seen[$norm] = $pos }
-            if (-not (Test-Path -LiteralPath $expanded)) {
+            # [WinTrash-CN] 用 Test-PathSafe：「无法访问」≠「不存在」，不判死链，也避免
+            # 无权限目录（systemprofile\...\WindowsApps 等）刷红色 Access denied 报错
+            $chk = Test-PathSafe -Path $expanded
+            if (-not $chk.Exists -and -not $chk.Denied) {
                 Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail '目录不存在' -RemoveKind 'PathEntry' -RemoveData $rd
             }
         }

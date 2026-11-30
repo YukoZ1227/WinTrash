@@ -119,6 +119,7 @@ $i18n = @{
         Cleaning    = 'Đang dọn dẹp'
         CleanDone   = 'Hoàn tất: {0} OK, {1} lỗi. Backup tại: {2}'
         NeedAdmin   = '(một số mục cần Administrator - mục lỗi hãy chạy lại bằng quyền admin)'
+        ScanNonAdminHint = '[Gợi ý] Đang chạy KHÔNG có quyền Administrator: dịch vụ, tác vụ, registry toàn máy, firewall, exclusion Defender, hồ sơ user khác sẽ bị bỏ qua hoặc không truy cập được (lỗi Access is denied là bình thường). Muốn quét đầy đủ, hãy chạy PowerShell bằng quyền Administrator.'
         NeedNode    = 'Cần Node.js >= 18: https://nodejs.org (hoặc: winget install OpenJS.NodeJS.LTS)'
         Installing  = 'Đang cài đặt'
         InstallOk   = 'Cài đặt xong.'
@@ -252,6 +253,7 @@ $i18n = @{
         Cleaning    = 'Cleaning'
         CleanDone   = 'Done: {0} OK, {1} failed. Backup at: {2}'
         NeedAdmin   = '(some items need Administrator - re-run elevated for failed ones)'
+        ScanNonAdminHint = '[Hint] Running without Administrator: services, scheduled tasks, machine-wide registry, firewall, Defender exclusions and other user profiles will be skipped or inaccessible (Access is denied messages are expected). For a full scan, right-click PowerShell and choose Run as administrator.'
         NeedNode    = 'Node.js >= 18 required: https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)'
         Installing  = 'Installing'
         InstallOk   = 'Install finished.'
@@ -385,6 +387,7 @@ $i18n = @{
         Cleaning    = '正在清理'
         CleanDone   = '完成：{0} 成功，{1} 失败。备份位置：{2}'
         NeedAdmin   = '（部分项目需要管理员权限 - 失败的项目请以管理员身份重新运行）'
+        ScanNonAdminHint = '【提示】当前非管理员权限：服务、计划任务、系统级注册表、防火墙、Defender 排除项、其他用户资料等位置会被跳过或无法访问（出现 Access is denied 提示属正常现象）。如需完整扫描，请右键 PowerShell 选择「以管理员身份运行」，或直接运行：powershell -ExecutionPolicy Bypass -File .\\WinTrash.ps1'
         NeedNode    = '需要 Node.js >= 18：https://nodejs.org（或：winget install OpenJS.NodeJS.LTS）'
         Installing  = '正在安装'
         InstallOk   = '安装完成。'
@@ -518,6 +521,7 @@ $i18n = @{
         Cleaning    = 'Очистка'
         CleanDone   = 'Готово: {0} OK, {1} ошибок. Бэкап: {2}'
         NeedAdmin   = '(некоторым пунктам нужны права администратора)'
+        ScanNonAdminHint = '[Подсказка] Запуск без прав администратора: службы, задачи, системный реестр, брандмауэр, исключения Defender и профили других пользователей будут пропущены или недоступны (ошибки Access is denied — это нормально). Для полной проверки запустите PowerShell от имени администратора.'
         NeedNode    = 'Требуется Node.js >= 18: https://nodejs.org (или: winget install OpenJS.NodeJS.LTS)'
         Installing  = 'Установка'
         InstallOk   = 'Установка завершена.'
@@ -667,8 +671,15 @@ function Show-Banner {
         'W' = @('#   #', '#   #', '# # #', '## ##', '#   #')
         'R' = @('#### ', '#   #', '#### ', '#  # ', '#   #')
         'E' = @('#####', '#    ', '#### ', '#    ', '#####')
+        'C' = @(' ####', '#    ', '#    ', '#    ', ' ####')
+        'N' = @('#   #', '##  #', '# # #', '#  ##', '#   #')
     }
-    $text = 'HASOFTWARE'
+    # [WinTrash-CN] Logo 末尾加 CN 标识；窗口过窄时自动退回只显示 HASOFTWARE
+    $text = 'HASOFTWARE CN'
+    $needWidth = ($text.Length * 6) + 4
+    $consoleWidth = 120
+    try { $consoleWidth = [Console]::WindowWidth } catch {}
+    if ($consoleWidth -lt $needWidth) { $text = 'HASOFTWARE' }
     Write-Host ''
     for ($row = 0; $row -lt 5; $row++) {
         $line = ''
@@ -1087,6 +1098,19 @@ function Test-ExeMissing {
     return -not ( (Test-Path -LiteralPath $ExePath -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath "$ExePath.exe" -ErrorAction SilentlyContinue) )
 }
 
+function Test-PathSafe {
+    # [WinTrash-CN] Test-Path 遇到无权限目录会抛 "Access is denied" 并在控制台打印红色报错，
+    # -ErrorAction 无效（是 cmdlet 的 terminate 路径）。返回：
+    #   Exists = $true/$false   PathDenied = $true 表示"访问被拒"，不能据此判断路径不存在
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return @{ Exists = $false; Denied = $false } }
+    try {
+        return @{ Exists = (Test-Path -LiteralPath $Path -ErrorAction Stop); Denied = $false }
+    } catch {
+        return @{ Exists = $false; Denied = $true }
+    }
+}
+
 function Get-RawRegValue {
     param([string]$Hive, [string]$SubKey, [string]$ValueName)
     $root = if ($Hive -eq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }
@@ -1352,7 +1376,10 @@ function Invoke-ScanPath {
             if ($seen.ContainsKey($norm)) {
                 Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail "与条目 #$($seen[$norm])" -RemoveKind 'PathEntry' -RemoveData $rd
             } else { $seen[$norm] = $pos }
-            if (-not (Test-Path -LiteralPath $expanded)) {
+            # [WinTrash-CN] 用 Test-PathSafe：「无法访问」≠「不存在」，不判死链，也避免
+            # 无权限目录（systemprofile\...\WindowsApps 等）刷红色 Access denied 报错
+            $chk = Test-PathSafe -Path $expanded
+            if (-not $chk.Exists -and -not $chk.Denied) {
                 Add-Finding -Category 'Path' -Name "$scope #$pos" -Target $entry.Trim() -Detail '目录不存在' -RemoveKind 'PathEntry' -RemoveData $rd
             }
         }
@@ -1372,7 +1399,8 @@ function Invoke-ScanEnvVars {
                 $value = [string]$key.GetValue($name)
                 if ($value -notmatch '^[A-Za-z]:\\' -or $value.Contains(';')) { continue }
                 $expanded = [Environment]::ExpandEnvironmentVariables($value)
-                if (-not (Test-Path -LiteralPath $expanded)) {
+                $chk = Test-PathSafe -Path $expanded
+                if (-not $chk.Exists -and -not $chk.Denied) {
                     Add-Finding -Category 'EnvVars' -Name "$($loc.Scope): $name" -Target $value -Detail '环境变量指向不存在的路径' `
                         -RemoveKind 'RegValue' -RemoveData @{ PSPath = ("{0}:\{1}" -f $loc.Hive, $loc.SubKey); Value = $name }
                 }
@@ -1670,7 +1698,8 @@ function Invoke-ScanDefender {
     foreach ($path in @($pref.ExclusionPath)) {
         if ([string]::IsNullOrWhiteSpace($path) -or $path -like 'N/A*') { continue }
         $expanded = [Environment]::ExpandEnvironmentVariables($path)
-        if (-not (Test-Path -LiteralPath $expanded)) {
+        $chk = Test-PathSafe -Path $expanded
+        if (-not $chk.Exists -and -not $chk.Denied) {
             Add-Finding -Category 'Defender' -Name '失效的 ExclusionPath' -Target $path `
                 -Detail '排除项指向不存在的路径——毫无意义的杀毒盲区' -Severity 'Medium' `
                 -RemoveKind 'DefenderPath' -RemoveData @{ Value = $path }
@@ -2712,6 +2741,11 @@ function Export-HtmlReport {
 
 function Invoke-FlowScan {
     param([hashtable]$L)
+    # [WinTrash-CN] 非管理员时先说明：部分位置会跳过/无法访问，报错属正常
+    if (-not (Test-IsAdmin) -and $L.ScanNonAdminHint) {
+        Write-Host ''
+        Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+    }
     Request-MultiUserScan -L $L
     Invoke-AllScans -L $L
     Show-ScanSummary -L $L
@@ -2721,6 +2755,11 @@ function Invoke-FlowScan {
     Write-Host ''
     Write-Host ($L.ReportSaved -f $html) -ForegroundColor Green
     if ($script:Language -ne 'vi') { Write-Host $L.NoteVi -ForegroundColor DarkGray }
+    # [WinTrash-CN] 扫描结束再提醒一次（此时用户已看到实际有多少项被跳过）
+    if (-not (Test-IsAdmin)) {
+        Write-Host ''
+        Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+    }
 }
 
 function Invoke-FlowClean {
@@ -2730,6 +2769,10 @@ function Invoke-FlowClean {
         $spinnerHandle = Start-ScanSpinner -Text 'DevTrash...'
         try { Invoke-ScanDevTrash } finally { Stop-ScanSpinner -Handle $spinnerHandle }
     } else {
+        if (-not (Test-IsAdmin) -and $L.ScanNonAdminHint) {
+            Write-Host ''
+            Write-C ('  ' + $L.ScanNonAdminHint) -Color Yellow
+        }
         Request-MultiUserScan -L $L
         Invoke-AllScans -L $L
         Show-ScanSummary -L $L
@@ -3853,7 +3896,7 @@ function Test-UpdatePrompt {
 # Chế độ test (Pester): dot-source script để lấy các hàm, không chạy main
 if ($env:WINTRASH_TEST -eq '1') { return }
 
-$tagline = 'WinTrash Toolkit — Windows leftovers scanner & cleaner | MIT License'
+$tagline = 'WinTrash-CN — Windows 残留清理工具 / leftovers scanner & cleaner | MIT License'
 
 function Invoke-OneAction {
     param([hashtable]$L, [string]$Key)
@@ -3875,7 +3918,7 @@ function Invoke-OneAction {
 
 # ---- Chế độ chạy thẳng (-Action): không wizard, không Clear-Host ----
 if ($Action) {
-    if (-not $Language) { $Language = 'vi' }
+    if (-not $Language) { $Language = 'zh' }   # [WinTrash-CN] 默认中文
     if (-not $Role) { $Role = 'User' }
     $script:Language = $Language
     $L = $i18n[$Language]
@@ -3911,12 +3954,13 @@ while ($true) {
     if (-not $langChoice) {
         Show-WizardScreen
         Write-Host $i18n.vi.ChooseLang -ForegroundColor Cyan
-        Write-Host '  1. Tiếng Việt'
+        # [WinTrash-CN] 中文优先（面向国内用户）
+        Write-Host '  1. 中文' -ForegroundColor White
         Write-Host '  2. English'
-        Write-Host '  3. 中文'
+        Write-Host '  3. Tiếng Việt'
         Write-Host '  4. Русский'
         $choice = Read-Host '>'
-        $langChoice = switch ($choice) { '1' { 'vi' } '2' { 'en' } '3' { 'zh' } '4' { 'ru' } default { $null } }
+        $langChoice = switch ($choice) { '1' { 'zh' } '2' { 'en' } '3' { 'vi' } '4' { 'ru' } default { $null } }
         if (-not $langChoice) { continue }   # gõ sai -> hỏi lại
     }
     $script:Language = $langChoice

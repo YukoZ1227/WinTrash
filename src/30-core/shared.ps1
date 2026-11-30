@@ -63,6 +63,19 @@ function Test-ExeMissing {
     return -not ( (Test-Path -LiteralPath $ExePath -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath "$ExePath.exe" -ErrorAction SilentlyContinue) )
 }
 
+function Test-PathSafe {
+    # [WinTrash-CN] Test-Path 遇到无权限目录会抛 "Access is denied" 并在控制台打印红色报错，
+    # -ErrorAction 无效（是 cmdlet 的 terminate 路径）。返回：
+    #   Exists = $true/$false   PathDenied = $true 表示"访问被拒"，不能据此判断路径不存在
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return @{ Exists = $false; Denied = $false } }
+    try {
+        return @{ Exists = (Test-Path -LiteralPath $Path -ErrorAction Stop); Denied = $false }
+    } catch {
+        return @{ Exists = $false; Denied = $true }
+    }
+}
+
 function Get-RawRegValue {
     param([string]$Hive, [string]$SubKey, [string]$ValueName)
     $root = if ($Hive -eq 'HKLM') { [Microsoft.Win32.Registry]::LocalMachine } else { [Microsoft.Win32.Registry]::CurrentUser }

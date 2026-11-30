@@ -321,7 +321,7 @@ build/
   merge.ps1              # 构建脚本
   banner.txt             # 产物头部横幅
 tests/                   # Pester 5 测试
-docs/                    # 设计文档
+docs/设计文档.md          # 设计文档（v1.0 正式版，含拓展规划）
 ```
 
 ### 测试
@@ -330,6 +330,13 @@ docs/                    # 设计文档
 Install-Module Pester -MinimumVersion 5.0 -Force -Scope CurrentUser
 Invoke-Pester -Path ./tests
 ```
+
+## 延伸阅读
+
+- [设计文档（v1.0 正式版）](docs/设计文档.md) —— 架构设计、合规声明、实施状态、**后续拓展规划（A/B/C/D 四档 20 项，含成本与风险评估）**
+- [CHANGELOG-CN.md](CHANGELOG-CN.md) —— 本 fork 的完整变更记录
+- [NOTICE.md](NOTICE.md) —— 衍生声明与修改范围
+- [上游 README](https://github.com/hasoftware/WinTrash) —— 原始项目说明
 
 ## 许可与署名
 

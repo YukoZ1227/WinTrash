@@ -68,8 +68,15 @@ function Show-Banner {
         'W' = @('#   #', '#   #', '# # #', '## ##', '#   #')
         'R' = @('#### ', '#   #', '#### ', '#  # ', '#   #')
         'E' = @('#####', '#    ', '#### ', '#    ', '#####')
+        'C' = @(' ####', '#    ', '#    ', '#    ', ' ####')
+        'N' = @('#   #', '##  #', '# # #', '#  ##', '#   #')
     }
-    $text = 'HASOFTWARE'
+    # [WinTrash-CN] Logo 末尾加 CN 标识；窗口过窄时自动退回只显示 HASOFTWARE
+    $text = 'HASOFTWARE CN'
+    $needWidth = ($text.Length * 6) + 4
+    $consoleWidth = 120
+    try { $consoleWidth = [Console]::WindowWidth } catch {}
+    if ($consoleWidth -lt $needWidth) { $text = 'HASOFTWARE' }
     Write-Host ''
     for ($row = 0; $row -lt 5; $row++) {
         $line = ''

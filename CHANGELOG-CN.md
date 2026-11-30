@@ -2,6 +2,21 @@
 
 版本号方案：`<上游版本>+cn.<n>`。上游变更见上游原文 `CHANGELOG.md`。
 
+## [1.5.0+cn.6] - 2026-11-30
+
+### 新增
+- **Logo 加 CN 品牌标识**：启动横幅渲染为 `HASOFTWARE CN`（新增 C / N 点阵字形）；窗口宽度不足时自动退回 `HASOFTWARE`，不影响窄终端。
+- **中文优先**：语言菜单「中文」置顶为 1；未指定 `-Language` 时默认 `zh`（原默认 `vi`）。
+- **非管理员权限提示**：非管理员运行 `scan` / `clean` 时，扫描前与扫描结束各提示一次——说明服务/计划任务/系统注册表/防火墙/Defender/其他用户资料等位置会被跳过或无法访问，并给出「右键 PowerShell → 以管理员身份运行」的具体做法。四语言同步。
+- **设计文档转正式版**：`docs/需求设计文档-v0.1.md` → `docs/设计文档.md`（v1.0 正式版），新增 §6 后续拓展规划（A/B/C/D 四档共 20 项，含成本与风险评估）与 §7 里程碑交付记录。
+
+### 修复
+- **全盘扫描刷红色报错**：无权限目录（如 `C:\WINDOWS\system32\config\systemprofile\...\WindowsApps`）会让 `Test-Path` 抛 `Access is denied`，`-ErrorAction` 无效、控制台被红色报错刷屏。新增 `Test-PathSafe` 助手（try/catch 包裹，区分「不存在」与「无权限」），应用于 Path / EnvVars / Defender 三个模块；**「无法访问」不再被误判为「死链」**，同时消除噪音。
+
+### 验证
+- 构建产物 247727 字节；PowerShell 解析 0 错误；四语言包键完全一致；20 模块冒烟通过。
+- `Test-PathSafe` 实测：systemprofile 路径返回 `denied=True`（不报错、不误报），不存在的路径返回 `exists=False, denied=False`。
+
 ## [1.5.0+cn.5] - 2026-11-30
 
 ### 修复
