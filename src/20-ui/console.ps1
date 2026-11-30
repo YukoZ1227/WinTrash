@@ -53,7 +53,7 @@ function Show-Banner {
     $redirected = $false
     try { $redirected = [Console]::IsOutputRedirected } catch {}
     if ($redirected) {
-        Write-Host '=== HASOFTWARE ==='
+        Write-Host '=== HASOFTWARE CN ==='   # [WinTrash-CN] 非交互模式也带 CN 标识
         if ($Tagline) { Write-Host $Tagline }
         return
     }
@@ -70,6 +70,7 @@ function Show-Banner {
         'E' = @('#####', '#    ', '#### ', '#    ', '#####')
         'C' = @(' ####', '#    ', '#    ', '#    ', ' ####')
         'N' = @('#   #', '##  #', '# # #', '#  ##', '#   #')
+        ' ' = @('     ', '     ', '     ', '     ', '     ')   # [WinTrash-CN] 空格字形（缺了它 HASOFTWARE CN 会抛 NullArray）
     }
     # [WinTrash-CN] Logo 末尾加 CN 标识；窗口过窄时自动退回只显示 HASOFTWARE
     $text = 'HASOFTWARE CN'
@@ -81,7 +82,11 @@ function Show-Banner {
     for ($row = 0; $row -lt 5; $row++) {
         $line = ''
         foreach ($ch in $text.ToCharArray()) {
-            $line += $glyphs[[string]$ch][$row] + ' '
+            $g = $null
+            $key = [string]$ch
+            if ($glyphs.ContainsKey($key)) { $g = $glyphs[$key] }
+            if ($null -eq $g) { $g = $glyphs[' '] }   # 未知字符按空格处理，绝不抛 NullArray
+            $line += $g[$row] + ' '
         }
         $line = $line.Replace('#', [string][char]0x2588)   # khối đặc █
         # Gradient cyan -> xanh lá theo từng dòng
