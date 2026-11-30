@@ -1,4 +1,4 @@
-# ════════════════════════ 18 MODULE QUÉT ════════════════════════
+# ════════════════════════ 20 MODULE QUÉT ════════════════════════
 
 function Invoke-ScanPath {
     foreach ($scope in 'Machine', 'User') {

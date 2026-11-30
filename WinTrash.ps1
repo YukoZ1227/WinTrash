@@ -7,16 +7,17 @@
 # ══════════════════════════════════════════════════════════════════════════════
 <#
 .SYNOPSIS
-    WinTrash Toolkit - ALL-IN-ONE. Quét 18 loại tàn dư ứng dụng Windows,
+    WinTrash Toolkit - ALL-IN-ONE. Quét 20 loại tàn dư ứng dụng Windows,
     cho CHỌN TỪNG MỤC bằng phím Space rồi mới dọn (luôn backup trước khi xóa).
 
 .DESCRIPTION
     Một file duy nhất gồm:
       - Menu đa ngôn ngữ (Tiếng Việt / English / 中文 / Русский)
       - 2 vai trò: User / Developer
-      - 18 module quét (PATH, EnvVars, Folders, Services, Startup, Tasks,
+      - 20 module quét (PATH, EnvVars, Folders, Services, Startup, Tasks,
         Uninstall, AppPaths, Shortcuts, Firewall, Defender, Certs, IFEO,
-        NativeMsg, Protocols, VendorReg, Docker, WSL)
+        NativeMsg, Protocols, VendorReg, Docker, WSL,
+        BrowserExt, CnVendor [WinTrash-CN])
       - Dọn dẹp TƯƠNG TÁC: danh sách checkbox, ↑↓ di chuyển, Space chọn,
         A chọn hết, N bỏ hết, Enter xác nhận, Esc hủy
       - Mọi thao tác xóa đều backup (.reg / .xml / Recycle Bin / log)
@@ -68,7 +69,7 @@ $i18n = @{
         RoleUser    = 'Người dùng thường'
         RoleDev     = 'Developer (thêm quét toolchain, cài DevRadar + Claudefy)'
         MenuTitle   = 'WINTRASH TOOLKIT'
-        MenuScan    = 'Quét tổng thể 18 loại tàn dư (chỉ đọc + báo cáo HTML)'
+        MenuScan    = 'Quét tổng thể 20 loại tàn dư (chỉ đọc + báo cáo HTML)'
         MenuClean   = 'Quét & DỌN DẸP - tự chọn từng mục bằng phím Space'
         MenuDl      = 'Sắp xếp Downloads (xem trước, chọn nhóm, có Undo)'
         MenuDevScan = '[Dev] Quét cache toolchain + dọn cache mồ côi'
@@ -201,7 +202,7 @@ $i18n = @{
         RoleUser    = 'Regular user'
         RoleDev     = 'Developer (adds toolchain scan, DevRadar + Claudefy install)'
         MenuTitle   = 'WINTRASH TOOLKIT'
-        MenuScan    = 'Full scan - 18 leftover types (read-only + HTML report)'
+        MenuScan    = 'Full scan - 20 leftover types (read-only + HTML report)'
         MenuClean   = 'Scan & CLEAN - pick items one by one with Space'
         MenuDl      = 'Organize Downloads (preview, pick groups, undo available)'
         MenuDevScan = '[Dev] Toolchain cache scan + clean orphan caches'
@@ -334,7 +335,7 @@ $i18n = @{
         RoleUser    = '普通用户'
         RoleDev     = '开发者（额外：工具链扫描，安装 DevRadar + Claudefy）'
         MenuTitle   = 'WINTRASH TOOLKIT'
-        MenuScan    = '全面扫描 - 18 类残留（只读 + HTML 报告）'
+        MenuScan    = '全面扫描 - 20 类残留（只读 + HTML 报告）'
         MenuClean   = '扫描并清理 - 用空格键逐项选择'
         MenuDl      = '整理下载文件夹（预览、选组、可撤销）'
         MenuDevScan = '[Dev] 工具链缓存扫描 + 清理孤立缓存'
@@ -467,7 +468,7 @@ $i18n = @{
         RoleUser    = 'Обычный пользователь'
         RoleDev     = 'Разработчик (плюс сканирование тулчейнов, DevRadar + Claudefy)'
         MenuTitle   = 'WINTRASH TOOLKIT'
-        MenuScan    = 'Полное сканирование - 18 типов остатков (только чтение + HTML)'
+        MenuScan    = 'Полное сканирование - 20 типов остатков (только чтение + HTML)'
         MenuClean   = 'Сканировать и ОЧИСТИТЬ - выбор пунктов пробелом'
         MenuDl      = 'Организация Downloads (предпросмотр, выбор групп, откат)'
         MenuDevScan = '[Dev] Кэши тулчейнов + очистка кэшей-сирот'
@@ -1329,7 +1330,7 @@ function Add-Finding {
     })
 }
 
-# ════════════════════════ 18 MODULE QUÉT ════════════════════════
+# ════════════════════════ 20 MODULE QUÉT ════════════════════════
 
 function Invoke-ScanPath {
     foreach ($scope in 'Machine', 'User') {
@@ -2013,6 +2014,285 @@ function Invoke-ScanWSL {
     }
 }
 
+# ════════════════════════ BROWSER EXT（Chromium 扩展残留） ════════════════════════
+# 扫描 Chromium 系浏览器扩展残留：孤儿扩展目录（磁盘有、Preferences 无登记）、
+# 幽灵登记（Preferences 有目录缺失）、旧版本堆积、扩展关联数据（IndexedDB / Local Extension Settings）。
+# v1 只读 Preferences，永不改写（有 HMAC 校验，误写会重置浏览器设置）；删除一律走 RecycleDir。
+
+function Get-BrowserExtRegisteredIds {
+    param([string]$ProfileDir)
+    $ids = @{}
+    foreach ($name in 'Preferences', 'Secure Preferences') {
+        $p = Join-Path $ProfileDir $name
+        if (-not (Test-Path -LiteralPath $p)) { continue }
+        try {
+            $json = Get-Content -LiteralPath $p -Raw -Encoding UTF8 | ConvertFrom-Json
+            $settings = $null
+            try { $settings = $json.extensions.settings } catch {}
+            if ($null -eq $settings) { continue }
+            foreach ($prop in $settings.PSObject.Properties) {
+                $id = [string]$prop.Name
+                if ($id -match '^[a-p]{32}$') { $ids[$id] = [string]$prop.Value.location }
+            }
+        } catch {}
+    }
+    return $ids
+}
+
+function Get-BrowserExtOrphanData {
+    param([string]$ProfileDir, [string]$ExtId)
+    $paths = [System.Collections.Generic.List[string]]::new()
+    $les = Join-Path $ProfileDir ('Local Extension Settings\' + $ExtId)
+    if (Test-Path -LiteralPath $les) { $paths.Add($les) }
+    $idb = Join-Path $ProfileDir ('IndexedDB\chrome-extension_' + $ExtId + '_0.indexeddb.leveldb')
+    if (Test-Path -LiteralPath $idb) { $paths.Add($idb) }
+    return $paths.ToArray()
+}
+
+function Invoke-ScanBrowserExt {
+    $browsers = @(
+        @{ Name = 'Chrome'; Proc = 'chrome'; UserData = (Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data');
+           Exe = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") }
+        @{ Name = 'Edge'; Proc = 'msedge'; UserData = (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data');
+           Exe = @("$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", (Join-Path $env:SystemRoot 'System32\msedge.exe')) }
+        @{ Name = 'Brave'; Proc = 'brave'; UserData = (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data');
+           Exe = @("$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe", "${env:ProgramFiles(x86)}\BraveSoftware\Brave-Browser\Application\brave.exe", (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\Application\brave.exe')) }
+        @{ Name = 'Vivaldi'; Proc = 'vivaldi'; UserData = (Join-Path $env:LOCALAPPDATA 'Vivaldi\User Data');
+           Exe = @("$env:ProgramFiles\Vivaldi\Application\vivaldi.exe", (Join-Path $env:LOCALAPPDATA 'Vivaldi\Application\vivaldi.exe')) }
+        @{ Name = 'Opera'; Proc = 'opera'; UserData = (Join-Path $env:APPDATA 'Opera Software\Opera Stable');
+           Exe = @("$env:ProgramFiles\Opera\opera.exe", (Join-Path $env:LOCALAPPDATA 'Programs\Opera\opera.exe')) }
+    )
+    foreach ($b in $browsers) {
+        $ud = $b.UserData
+        if (-not $ud -or -not (Test-Path -LiteralPath $ud)) { continue }
+        $exeAlive = $false
+        foreach ($exePath in $b.Exe) { if ($exePath -and (Test-Path -LiteralPath $exePath)) { $exeAlive = $true; break } }
+        $running = @(Get-Process -Name $b.Proc -ErrorAction SilentlyContinue).Count -gt 0
+        if (-not $exeAlive) {
+            $dup = @($script:findings | Where-Object { $_.Target -eq $ud }).Count -gt 0
+            if (-not $dup) {
+                Add-Finding -Category 'BrowserExt' -Name ("{0}（浏览器已卸载）" -f $b.Name) -Target $ud -Detail '浏览器本体已卸载但用户数据目录仍残留——含全部 Profile 与扩展数据，可整体删除' -Severity 'High' -SizeMB (Get-DirSizeMB -Path $ud) -RemoveKind 'RecycleDir' -RemoveData @{ Path = $ud }
+            }
+            continue
+        }
+        $profiles = @(Get-ChildItem -LiteralPath $ud -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Default' -or $_.Name -match '^Profile \d+$' -or $_.Name -eq 'System Profile' })
+        foreach ($profile in $profiles) {
+            $lock = @(@('lockfile', 'SingletonLock') | ForEach-Object { Join-Path $profile.FullName $_ } | Where-Object { Test-Path -LiteralPath $_ })
+            if ($lock.Count -gt 0 -and $running) {
+                Add-Finding -Category 'BrowserExt' -Name ("{0} {1}" -f $b.Name, $profile.Name) -Target $profile.FullName -Detail 'Profile 正在使用中（浏览器进程存活）——本次跳过扩展检查，关闭浏览器后重新扫描' -Severity 'Info'
+                continue
+            }
+            $extRoot = Join-Path $profile.FullName 'Extensions'
+            $registered = Get-BrowserExtRegisteredIds -ProfileDir $profile.FullName
+            $onDisk = @()
+            if (Test-Path -LiteralPath $extRoot) {
+                $onDisk = @(Get-ChildItem -LiteralPath $extRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^[a-p]{32}$' })
+            }
+            foreach ($extDir in $onDisk) {
+                $id = $extDir.Name
+                $shortId = $id.Substring(0, 8)
+                $versions = @(Get-ChildItem -LiteralPath $extDir.FullName -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+                if (-not $registered.ContainsKey($id)) {
+                    Add-Finding -Category 'BrowserExt' -Name ("{0} {1}: {2}…" -f $b.Name, $profile.Name, $shortId) -Target $extDir.FullName -Detail '扩展目录存在但浏览器 Preferences 无登记（卸载残留 / 策略移除 / 切换 Profile）——可安全删除' -Severity 'High' -SizeMB (Get-DirSizeMB -Path $extDir.FullName) -RemoveKind 'RecycleDir' -RemoveData @{ Path = $extDir.FullName }
+                    foreach ($dp in (Get-BrowserExtOrphanData -ProfileDir $profile.FullName -ExtId $id)) {
+                        Add-Finding -Category 'BrowserExt' -Name ("{0} {1}: {2}… 扩展数据" -f $b.Name, $profile.Name, $shortId) -Target $dp -Detail '孤儿扩展的关联存储（IndexedDB / 扩展本地设置）——随扩展目录一并清理' -Severity 'Medium' -SizeMB (Get-DirSizeMB -Path $dp) -RemoveKind 'RecycleDir' -RemoveData @{ Path = $dp }
+                    }
+                } elseif ($versions.Count -gt 1) {
+                    $newest = $versions[0].Name
+                    foreach ($v in ($versions | Select-Object -Skip 1)) {
+                        Add-Finding -Category 'BrowserExt' -Name ("{0} {1}: {2}… v{3}" -f $b.Name, $profile.Name, $shortId, $v.Name) -Target $v.FullName -Detail ("旧版本扩展目录（浏览器只加载最新版本 {0}）——可安全删除" -f $newest) -Severity 'Info' -SizeMB (Get-DirSizeMB -Path $v.FullName) -RemoveKind 'RecycleDir' -RemoveData @{ Path = $v.FullName }
+                    }
+                }
+            }
+            if ($registered.Count -gt 0) {
+                foreach ($id in $registered.Keys) {
+                    # 只对用户自商店安装的扩展（location=1）判幽灵：组件/策略/外部扩展本就没有 Extensions 目录
+                    if ([string]$registered[$id] -ne '1') { continue }
+                    if (-not (Test-Path -LiteralPath (Join-Path $extRoot $id))) {
+                        Add-Finding -Category 'BrowserExt' -Name ("{0} {1}: {2}…" -f $b.Name, $profile.Name, $id.Substring(0, 8)) -Target ("{0}\Preferences (extensions.settings)" -f $profile.FullName) -Detail 'Preferences 有扩展登记但扩展目录缺失（幽灵登记）——本工具只报告不改写 Preferences（HMAC 校验，误写会重置浏览器设置）' -Severity 'Medium'
+                    }
+                }
+            }
+        }
+    }
+}
+# ════════════════════════ CN VENDOR（中国软件残留规则包） ════════════════════════
+# 数据驱动：内置规则 JSON 见下方 $script:CnVendorRulesJson；可选外部覆盖文件 wintrash.cn-rules.json（脚本同目录）。
+# 判定：先查应用是否仍安装（卸载表 DisplayName 正则 + exe/目录存在性），appAbsent 才上报；
+# 上报即候选，仍走人工勾选 + 备份删除管线。新增厂商只需改数据，不改代码。
+
+$script:CnVendorRulesJson = @'
+{
+  "schema": 1,
+  "vendors": [
+    {"vendor":"WeChat","display":"微信","presence":{"namePatterns":["微信","WeChat","Weixin"],"folders":["%ProgramFiles%\\Tencent\\WeChat","%ProgramFiles(x86)%\\Tencent\\WeChat"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\Tencent\\WeChat","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Tencent\\WeChat","severity":"High"},
+      {"type":"folder","path":"%APPDATA%\\Tencent\\WeChatAppEx","severity":"High"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Tencent\\WeChat","severity":"High"}]},
+    {"vendor":"QQ","display":"QQ / TIM","presence":{"namePatterns":["QQ(?!浏览器)","TIM","QQNT"],"folders":["%ProgramFiles%\\Tencent\\QQNT","%ProgramFiles(x86)%\\Tencent\\QQNT"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\Tencent\\QQ","severity":"High"},
+      {"type":"folder","path":"%APPDATA%\\Tencent\\QQNT","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Tencent\\QQ","severity":"High"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Tencent\\QQ","severity":"High"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Tencent\\QQNT","severity":"High"}]},
+    {"vendor":"DingTalk","display":"钉钉","presence":{"namePatterns":["钉钉","DingTalk"],"folders":["%LOCALAPPDATA%\\DingTalk"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\DingTalk","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\DingTalk","severity":"High"}]},
+    {"vendor":"Feishu","display":"飞书","presence":{"namePatterns":["飞书","Feishu","Lark"],"folders":["%LOCALAPPDATA%\\Feishu","%LOCALAPPDATA%\\Lark"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\Feishu","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Feishu","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Lark","severity":"High"}]},
+    {"vendor":"WPS","display":"WPS / 金山","presence":{"namePatterns":["WPS","Kingsoft","金山"],"folders":["%ProgramFiles%\\Kingsoft","%ProgramFiles(x86)%\\Kingsoft","%LOCALAPPDATA%\\Kingsoft"]},"rules":[
+      {"type":"folder","path":"%LOCALAPPDATA%\\Kingsoft","severity":"High","note":"含 WPS 配置与云文档缓存"},
+      {"type":"folder","path":"%APPDATA%\\Kingsoft","severity":"High"},
+      {"type":"folder","path":"%ProgramData%\\Kingsoft","severity":"Medium"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Kingsoft","severity":"High"},
+      {"type":"registryKey","hive":"HKLM","path":"Software\\Kingsoft","severity":"Medium"}]},
+    {"vendor":"Thunder","display":"迅雷","presence":{"namePatterns":["迅雷","Thunder","XLDownload"],"folders":["%ProgramFiles%\\Thunder Network","%ProgramFiles(x86)%\\Thunder Network"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\Thunder Network","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Thunder Network","severity":"High"},
+      {"type":"folder","path":"%ProgramData%\\Thunder Network","severity":"Medium"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Thunder Network","severity":"High"}]},
+    {"vendor":"BaiduNetdisk","display":"百度网盘","presence":{"namePatterns":["百度网盘","BaiduNetdisk"],"folders":["%ProgramFiles%\\Baidu\\BaiduNetdisk","%ProgramFiles(x86)%\\Baidu\\BaiduNetdisk"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\baidu\\BaiduNetdisk","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\baidu\\BaiduNetdisk","severity":"High"}]},
+    {"vendor":"AliyunDrive","display":"阿里云盘","presence":{"namePatterns":["阿里云盘","aDrive"],"folders":["%LOCALAPPDATA%\\aDrive"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\aDrive","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\aDrive","severity":"High"}]},
+    {"vendor":"123pan","display":"123 云盘","presence":{"namePatterns":["123云盘","123pan"],"folders":["%LOCALAPPDATA%\\123pan"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\123pan","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\123pan","severity":"High"}]},
+    {"vendor":"ToDesk","display":"ToDesk","presence":{"namePatterns":["ToDesk"],"folders":["%ProgramFiles%\\ToDesk","%ProgramFiles(x86)%\\ToDesk"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\ToDesk","severity":"High"},
+      {"type":"service","name":"ToDesk_Service","severity":"High"}]},
+    {"vendor":"Sunlogin","display":"向日葵","presence":{"namePatterns":["向日葵","Sunlogin","Oray"],"folders":["%ProgramFiles%\\Oray\\SunLogin","%ProgramFiles(x86)%\\Oray\\SunLogin"]},"rules":[
+      {"type":"folder","path":"%ProgramData%\\Oray","severity":"Medium"},
+      {"type":"service","name":"SunloginService","severity":"High"}]},
+    {"vendor":"Doubao","display":"豆包","presence":{"namePatterns":["豆包","Doubao"],"folders":["%LOCALAPPDATA%\\Doubao"]},"rules":[
+      {"type":"folder","path":"%APPDATA%\\Doubao","severity":"High"},
+      {"type":"folder","path":"%LOCALAPPDATA%\\Doubao","severity":"High"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Doubao","severity":"Medium"},
+      {"type":"protocol","name":"doubao","severity":"Medium"}]},
+    {"vendor":"LDPlayer","display":"雷电模拟器","presence":{"namePatterns":["雷电","LDPlayer","leidian"],"folders":["%ProgramFiles%\\LDPlayer","%ProgramFiles(x86)%\\LDPlayer"]},"rules":[
+      {"type":"folder","path":"%LOCALAPPDATA%\\leidian","severity":"High"},
+      {"type":"folder","path":"%APPDATA%\\leidian","severity":"High"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\leidian","severity":"High"}]},
+    {"vendor":"MuMu","display":"MuMu 模拟器","presence":{"namePatterns":["MuMu","Nemu"],"folders":["%ProgramFiles%\\Netease\\MuMuPlayer-12.0"]},"rules":[
+      {"type":"registryKey","hive":"HKCU","path":"Software\\Nemu","severity":"High"}]},
+    {"vendor":"360","display":"360 全家桶","presence":{"namePatterns":["360安全","360杀毒","360压缩","360浏览器","360软件管家","360驱动"],"folders":["%ProgramFiles%\\360","%ProgramFiles(x86)%\\360"]},"rules":[
+      {"type":"registryKey","hive":"HKCU","path":"Software\\360Safe","severity":"Medium"},
+      {"type":"registryKey","hive":"HKCU","path":"Software\\360zip","severity":"Medium"},
+      {"type":"folder","path":"%APPDATA%\\360safe","severity":"Medium"}]}
+  ]
+}
+'@
+
+$script:cnInstalledNames = $null
+function Get-CnInstalledNames {
+    if ($null -ne $script:cnInstalledNames) { return $script:cnInstalledNames }
+    $names = [System.Collections.Generic.List[string]]::new()
+    foreach ($p in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
+        foreach ($app in (Get-ItemProperty $p -ErrorAction SilentlyContinue)) {
+            if ($app.DisplayName) { $names.Add([string]$app.DisplayName) }
+        }
+    }
+    $script:cnInstalledNames = $names.ToArray()
+    return $script:cnInstalledNames
+}
+
+function Test-CnVendorPresent {
+    param($Vendor)
+    foreach ($pat in @($Vendor.presence.namePatterns)) {
+        if (-not $pat) { continue }
+        foreach ($n in (Get-CnInstalledNames)) { if ($n -match $pat) { return $true } }
+    }
+    foreach ($f in @($Vendor.presence.folders)) {
+        if ($f -and (Test-Path -LiteralPath ([Environment]::ExpandEnvironmentVariables([string]$f)))) { return $true }
+    }
+    return $false
+}
+
+function ConvertTo-ComparePath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return '' }
+    $p = $Path.Trim().TrimEnd('\')
+    if ($p -match '^(HKCU|HKLM)\\(.+)$') { $p = ('{0}:\{1}' -f $Matches[1], $Matches[2]) }
+    return $p.ToLowerInvariant()
+}
+
+function Test-FindingPathCovered {
+    param([string]$Path)
+    $target = ConvertTo-ComparePath $Path
+    foreach ($f in $script:findings) {
+        $t = ConvertTo-ComparePath ([string]$f.Target)
+        if (-not $t) { continue }
+        if ($target -eq $t) { return $true }
+        if ($target.StartsWith($t + '\')) { return $true }
+    }
+    return $false
+}
+
+function Test-CnRemoveDup {
+    param([string]$Kind, [string]$Name)
+    foreach ($f in $script:findings) {
+        if ([string]$f.RemoveKind -ne $Kind) { continue }
+        if ($f.RemoveData -and [string]$f.RemoveData.Name -eq $Name) { return $true }
+    }
+    return $false
+}
+
+function Invoke-ScanCnVendor {
+    $jsonText = $script:CnVendorRulesJson
+    $rulesFile = Join-Path $PSScriptRoot 'wintrash.cn-rules.json'
+    if (Test-Path -LiteralPath $rulesFile) {
+        try { $jsonText = Get-Content -LiteralPath $rulesFile -Raw -Encoding UTF8 } catch {}
+    }
+    $cfg = $null
+    try { $cfg = $jsonText | ConvertFrom-Json } catch { return }
+    foreach ($v in @($cfg.vendors)) {
+        if ($null -eq $v) { continue }
+        if (Test-CnVendorPresent -Vendor $v) { continue }
+        $label = if ($v.display) { [string]$v.display } else { [string]$v.vendor }
+        foreach ($r in @($v.rules)) {
+            if ($null -eq $r) { continue }
+            $kind = [string]$r.type
+            $sev = if ($r.severity) { [string]$r.severity } else { 'Medium' }
+            $note = if ($r.note) { [string]$r.note } else { '' }
+            $suffix = if ($note) { '——' + $note } else { '' }
+            switch ($kind) {
+                'folder' {
+                    $path = [Environment]::ExpandEnvironmentVariables([string]$r.path)
+                    if (-not (Test-Path -LiteralPath $path)) { continue }
+                    if (Test-FindingPathCovered -Path $path) { continue }
+                    Add-Finding -Category 'CnVendor' -Name ('{0}: {1}' -f $label, (Split-Path $path -Leaf)) -Target $path -Detail ('应用已卸载后的残留目录' + $suffix) -Severity $sev -SizeMB (Get-DirSizeMB -Path $path) -RemoveKind 'RecycleDir' -RemoveData @{ Path = $path }
+                }
+                'registryKey' {
+                    $psPath = ('{0}:\{1}' -f [string]$r.hive, [string]$r.path)
+                    if (-not (Test-Path -LiteralPath $psPath)) { continue }
+                    if (Test-FindingPathCovered -Path $psPath) { continue }
+                    Add-Finding -Category 'CnVendor' -Name ('{0}: {1}' -f $label, [string]$r.path) -Target $psPath -Detail ('应用已卸载后的残留注册表项' + $suffix) -Severity $sev -RemoveKind 'RegKey' -RemoveData @{ PSPath = $psPath }
+                }
+                'service' {
+                    $svcName = [string]$r.name
+                    if (-not $svcName) { continue }
+                    if (Test-CnRemoveDup -Kind 'Service' -Name $svcName) { continue }
+                    $svc = Get-CimInstance Win32_Service -Filter ("Name='" + $svcName + "'") -ErrorAction SilentlyContinue
+                    if ($null -eq $svc) { continue }
+                    Add-Finding -Category 'CnVendor' -Name ('{0}: 服务 {1}' -f $label, $svcName) -Target ('服务 ' + $svcName) -Detail ('应用已卸载后残留的系统服务' + $suffix) -Severity $sev -RemoveKind 'Service' -RemoveData @{ Name = $svcName }
+                }
+                'protocol' {
+                    $proto = [string]$r.name
+                    if (-not $proto) { continue }
+                    if (Test-CnRemoveDup -Kind 'ProtocolKey' -Name $proto) { continue }
+                    $present = (Test-Path ('HKCU:\Software\Classes\' + $proto)) -or (Test-Path ('HKLM:\Software\Classes\' + $proto))
+                    if (-not $present) { continue }
+                    Add-Finding -Category 'CnVendor' -Name ('{0}: 协议 {1}://' -f $label, $proto) -Target ('协议 ' + $proto) -Detail ('应用已卸载后残留的 URL 协议注册' + $suffix) -Severity $sev -RemoveKind 'ProtocolKey' -RemoveData @{ Name = $proto }
+                }
+            }
+        }
+    }
+}
 # ════════════════════════ DEV TRASH (Developer) ════════════════════════
 
 function Invoke-ScanDevTrash {
@@ -2345,7 +2625,9 @@ $scanModules = @(
     @{ Name = 'Protocols'; Fn = { Invoke-ScanProtocols } },
     @{ Name = 'VendorReg'; Fn = { Invoke-ScanVendorReg } },
     @{ Name = 'Docker';    Fn = { Invoke-ScanDocker } },
-    @{ Name = 'WSL';       Fn = { Invoke-ScanWSL } }
+    @{ Name = 'WSL';       Fn = { Invoke-ScanWSL } },
+    @{ Name = 'BrowserExt'; Fn = { Invoke-ScanBrowserExt } },
+    @{ Name = 'CnVendor';  Fn = { Invoke-ScanCnVendor } }
 )
 
 function Invoke-AllScans {

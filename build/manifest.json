@@ -22,6 +22,8 @@
   "src/40-scan/VendorReg.ps1",
   "src/40-scan/Docker.ps1",
   "src/40-scan/WSL.ps1",
+  "src/40-scan/BrowserExt.ps1",
+  "src/40-scan/CnVendor.ps1",
   "src/45-dev/devscan.ps1",
   "src/50-remove/removal.ps1",
   "src/40-scan/_registry.ps1",

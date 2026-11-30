@@ -2,6 +2,26 @@
 
 版本号方案：`<上游版本>+cn.<n>`。上游变更见上游原文 `CHANGELOG.md`。
 
+## [1.5.0+cn.4] - 2026-11-30
+
+### 新增
+- **CnVendor 中国软件残留扫描（M3 起，新增第 19 个扫描模块）**：内置 15 家国产软件规则包（微信 / QQ·TIM / 钉钉 / 飞书 / WPS·金山 / 迅雷 / 百度网盘 / 阿里云盘 / 123 云盘 / ToDesk / 向日葵 / 豆包 / 雷电模拟器 / MuMu 模拟器 / 360 系），数据驱动、无需改代码即可扩展；支持用脚本同目录的 `wintrash.cn-rules.json` 整体覆盖内置规则。
+  - 判定采用「应用是否仍安装」前置检查：卸载表 DisplayName 正则 + 安装目录存在性，二者都不命中才判定为已卸载残留，避免把在装软件的数据目录当残留误删。
+  - 规则类型：残留目录（`RecycleDir` 走备份/回收站）、注册表项（`RegKey` 导出备份）、残留服务（`Service`）、失效 URL 协议（`ProtocolKey`）。
+  - 与既有模块去重：目标路径已被 Folders / VendorReg 等模块上报（含父子前缀关系）或同名服务/协议已上报时跳过，不产生重复条目。
+- **BrowserExt 浏览器扩展残留扫描（新增第 20 个扫描模块）**：Chrome / Edge / Brave / Vivaldi / Opera 的 `User Data` 下，比对 `Preferences` 登记的扩展与 `Extensions` 目录实际存在，输出四类发现：整目录型残留（浏览器已卸载）、孤儿扩展目录（有目录无登记）、幽灵登记（有登记无目录，只报告不改写）、旧版本堆积（Info）。
+  - 只读 `Preferences`：v1 永不改写该文件（Chromium 有 HMAC 校验，误写会导致浏览器重置配置），幽灵登记仅报告。
+  - 运行中的浏览器 Profile 自动跳过（`lockfile` / `SingletonLock` + 进程存活检测），避免清理正在使用的扩展数据。
+  - 孤儿扩展的关联存储（`Local Extension Settings`、IndexedDB）一并识别，随扩展目录清理。
+
+### 变更
+- 扫描模块数 18 → 20：四语言 `MenuScan` 文案、文件头文档、`$scanModules` 注册表、`build/manifest.json` 同步更新。
+- 构建产物由 `build/merge.ps1` 按新 manifest 合并，仍为单文件 `WinTrash.ps1`。
+
+### 说明
+- 两个新模块均为只读扫描，命名与严重度沿用上游体系（High / Medium / Info），所有删除动作仍走「人工勾选 → 备份 → 清理」管线。
+- 规则包中的路径/服务/协议名统一走环境变量展开与存在性检查，未命中的规则静默跳过。
+
 ## [1.5.0+cn.3] - 2026-11-27
 
 ### 修改

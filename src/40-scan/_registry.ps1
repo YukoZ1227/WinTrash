@@ -18,6 +18,8 @@ $scanModules = @(
     @{ Name = 'Protocols'; Fn = { Invoke-ScanProtocols } },
     @{ Name = 'VendorReg'; Fn = { Invoke-ScanVendorReg } },
     @{ Name = 'Docker';    Fn = { Invoke-ScanDocker } },
-    @{ Name = 'WSL';       Fn = { Invoke-ScanWSL } }
+    @{ Name = 'WSL';       Fn = { Invoke-ScanWSL } },
+    @{ Name = 'BrowserExt'; Fn = { Invoke-ScanBrowserExt } },
+    @{ Name = 'CnVendor';  Fn = { Invoke-ScanCnVendor } }
 )
 

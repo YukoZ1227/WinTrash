@@ -1,15 +1,16 @@
-﻿<#
+<#
 .SYNOPSIS
-    WinTrash Toolkit - ALL-IN-ONE. Quét 18 loại tàn dư ứng dụng Windows,
+    WinTrash Toolkit - ALL-IN-ONE. Quét 20 loại tàn dư ứng dụng Windows,
     cho CHỌN TỪNG MỤC bằng phím Space rồi mới dọn (luôn backup trước khi xóa).
 
 .DESCRIPTION
     Một file duy nhất gồm:
       - Menu đa ngôn ngữ (Tiếng Việt / English / 中文 / Русский)
       - 2 vai trò: User / Developer
-      - 18 module quét (PATH, EnvVars, Folders, Services, Startup, Tasks,
+      - 20 module quét (PATH, EnvVars, Folders, Services, Startup, Tasks,
         Uninstall, AppPaths, Shortcuts, Firewall, Defender, Certs, IFEO,
-        NativeMsg, Protocols, VendorReg, Docker, WSL)
+        NativeMsg, Protocols, VendorReg, Docker, WSL,
+        BrowserExt, CnVendor [WinTrash-CN])
       - Dọn dẹp TƯƠNG TÁC: danh sách checkbox, ↑↓ di chuyển, Space chọn,
         A chọn hết, N bỏ hết, Enter xác nhận, Esc hủy
       - Mọi thao tác xóa đều backup (.reg / .xml / Recycle Bin / log)
