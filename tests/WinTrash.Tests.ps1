@@ -1,4 +1,4 @@
-﻿# Pester 5 tests cho các hàm thuần túy của WinTrash.ps1
+# Pester 5 tests cho các hàm thuần túy của WinTrash.ps1
 # Chạy: Invoke-Pester -Path tests\
 # Cơ chế: đặt WINTRASH_TEST=1 rồi dot-source script -> chỉ nạp hàm, không chạy main.
 
@@ -184,10 +184,12 @@ Describe 'ConvertTo-PaddedVersion' {
 }
 
 Describe 'Danh sách module quét' {
-    It 'có đúng 18 module, gồm Docker và WSL' {
-        @($scanModules).Count | Should -Be 18
+    It 'có đúng 20 module, gồm Docker / WSL / BrowserExt / CnVendor' {
+        @($scanModules).Count | Should -Be 20
         @($scanModules | ForEach-Object { $_.Name }) | Should -Contain 'Docker'
         @($scanModules | ForEach-Object { $_.Name }) | Should -Contain 'WSL'
+        @($scanModules | ForEach-Object { $_.Name }) | Should -Contain 'BrowserExt'
+        @($scanModules | ForEach-Object { $_.Name }) | Should -Contain 'CnVendor'
     }
 }
 

@@ -194,7 +194,7 @@ $i18n = @{
         LicBuy1 = 'Mua chính hãng tại nguồn chính thức của Microsoft: microsoft.com/vi-vn (Microsoft Store), hoặc dùng bản Windows cài sẵn theo máy của nhà sản xuất.'
         LicBuy2 = 'Cảnh giác key giá rẻ bất thường (vài chục ~ vài trăm nghìn đồng): thường là key OEM/volume trôi nổi, có thể bị Microsoft thu hồi bất cứ lúc nào.'
         LicBuy3 = 'Tự kiểm tra nhanh trong Windows: Settings > System > Activation.'
-        LicLawVN = 'Lưu ý pháp lý (Việt Nam): dùng phần mềm không bản quyền có thể bị xử phạt theo NĐ 131/2013/NĐ-CP và NĐ 341/2025/NĐ-CP (hiệu lực 15/02/2026); tổ chức vi phạm có thể bị phạt tới hàng trăm triệu đồng.'
+        LicLawVN = 'Lưu ý pháp lý: dùng phần mềm không bản quyền là hành vi xâm phạm quyền tác giả và có thể bị xử lý theo pháp luật sở hữu trí tuệ của quốc gia bạn đang sử dụng; doanh nghiệp nên dùng bản quyền hợp lệ.'
     }
     en = @{
         ChooseLang  = 'Chọn ngôn ngữ / Choose language / 选择语言 / Выберите язык:'
@@ -327,7 +327,7 @@ $i18n = @{
         LicBuy1 = 'Buy genuine only from Microsoft official sources: microsoft.com (Microsoft Store), or use the Windows preinstalled by your PC manufacturer.'
         LicBuy2 = 'Beware of unusually cheap keys (a few USD): usually grey-market OEM/volume keys that Microsoft can revoke at any time.'
         LicBuy3 = 'Quick self-check in Windows: Settings > System > Activation.'
-        LicLawVN = 'Legal note (Vietnam): using unlicensed software is punishable under Decrees 131/2013/ND-CP and 341/2025/ND-CP (effective 2026-02-15); organizations face fines up to hundreds of millions VND.'
+        LicLawVN = 'Legal note: using unlicensed software infringes copyright and may be penalized under the intellectual-property law of your jurisdiction; organizations should use properly licensed software.'
     }
     zh = @{
         ChooseLang  = 'Chọn ngôn ngữ / Choose language / 选择语言 / Выберите язык:'
@@ -368,7 +368,7 @@ $i18n = @{
         MenuSwitch  = '更改语言 / 角色'
         UpdateCheck = '正在检查更新...'
         UpdateFound = '发现新版本 {0}（当前 {1}）。立即更新？[y/N]'
-        UpdateWhatsNew = '{0} 版本更新内容（越南语）：'
+        UpdateWhatsNew = '{0} 版本更新内容（中文）：'
         UpdateMoreNotes = '... 还有 {0} 行 - 完整内容见 GitHub 上的 CHANGELOG.md'
         UpdateDone  = '更新成功 - 正在重新启动...'
         UpdateFail  = '更新失败：{0} - 继续使用当前版本。'
@@ -457,10 +457,10 @@ $i18n = @{
         LicVerdictGenuine    = '您的 Windows 是正版授权 - 请放心使用。'
         LicVerdictTraces     = 'Windows 已正版激活，但仍残留破解工具痕迹（上方红色项目）- 建议清理以避免安全和法律风险。'
         LicVerdictNotGenuine = 'Windows 没有有效授权 - 建议购买正版授权以避免法律和安全风险。'
-        LicBuy1 = '仅通过 Microsoft 官方渠道购买正版：microsoft.com（Microsoft Store），或使用电脑制造商预装的 Windows。'
-        LicBuy2 = '警惕异常低价的密钥（几美元）：通常是灰色市场的 OEM/批量密钥，Microsoft 随时可能吊销。'
+        LicBuy1 = '仅通过 Microsoft 官方渠道购买正版：microsoft.com（Microsoft Store），或使用电脑制造商预装的 Windows（OEM 随机版）。'
+        LicBuy2 = '警惕异常低价的密钥（几十元的“企业版永久激活”）：多为灰色渠道的 OEM/批量授权密钥，Microsoft 随时可能吊销。'
         LicBuy3 = '在 Windows 中快速自查：设置 > 系统 > 激活。'
-        LicLawVN = '法律提示（越南）：使用无授权软件可依据第 131/2013/ND-CP 号和第 341/2025/ND-CP 号法令（2026-02-15 生效）处罚；违规组织最高可被罚款数亿越南盾。'
+        LicLawVN = '法律提示（中国）：依据《中华人民共和国著作权法》第五十三条、《计算机软件保护条例》第二十四条，未经许可使用、复制软件属侵权行为，应承担停止侵害、赔偿损失等民事责任；情节严重的可能构成侵犯著作权罪（《刑法》第二百一十七条）。企业商用请务必使用正版授权。'
     }
     ru = @{
         ChooseLang  = 'Chọn ngôn ngữ / Choose language / 选择语言 / Выберите язык:'
@@ -593,7 +593,7 @@ $i18n = @{
         LicBuy1 = 'Покупайте подлинную лицензию только из официальных источников Microsoft: microsoft.com (Microsoft Store), либо используйте Windows, предустановленную производителем ПК.'
         LicBuy2 = 'Остерегайтесь подозрительно дешёвых ключей (несколько долларов): обычно это серые OEM/корпоративные ключи, которые Microsoft может отозвать в любой момент.'
         LicBuy3 = 'Быстрая самопроверка в Windows: Параметры > Система > Активация.'
-        LicLawVN = 'Юридическая справка (Вьетнам): использование нелицензионного ПО наказуемо по декретам 131/2013/ND-CP и 341/2025/ND-CP (в силе с 15.02.2026); организациям грозят штрафы до сотен миллионов донгов.'
+        LicLawVN = 'Юридическая справка: использование нелицензионного ПО нарушает авторские права и может преследоваться по закону об интеллектуальной собственности вашей юрисдикции; организациям следует использовать легальные лицензии.'
     }
 }
 
